@@ -1,0 +1,245 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import mapboxgl from "mapbox-gl";
+import "mapbox-gl/dist/mapbox-gl.css";
+import { HUAMANGA_CENTER } from "@/lib/constants/huamanga";
+import { GeoPoint } from "@/types/map";
+
+interface MapboxRouteMapProps {
+  origin: GeoPoint | null;
+  destination: GeoPoint | null;
+  routeCoordinates?: [number, number][];
+  activeMode: "origin" | "destination";
+  onMapClick: (lat: number, lng: number) => void;
+  className?: string;
+}
+
+export default function MapboxRouteMap({
+  origin,
+  destination,
+  routeCoordinates,
+  activeMode,
+  onMapClick,
+  className = "",
+}: MapboxRouteMapProps) {
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<mapboxgl.Map | null>(null);
+  const originMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const destinationMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const [mapLoaded, setMapLoaded] = useState(false);
+  const [mapError, setMapError] = useState<string | null>(null);
+
+  const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || "";
+
+  // 1. Inicialización del mapa Mapbox
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+    if (!token || token.includes("placeholder")) {
+      setMapError("Token público de Mapbox no configurado en .env.local.");
+      return;
+    }
+
+    try {
+      mapboxgl.accessToken = token;
+
+      const map = new mapboxgl.Map({
+        container: mapContainerRef.current,
+        style: "mapbox://styles/mapbox/streets-v12",
+        center: [HUAMANGA_CENTER.longitude, HUAMANGA_CENTER.latitude],
+        zoom: HUAMANGA_CENTER.zoom,
+        attributionControl: true,
+      });
+
+      map.addControl(new mapboxgl.NavigationControl({ showCompass: true }), "top-right");
+
+      map.on("load", () => {
+        setMapLoaded(true);
+      });
+
+      map.on("error", (e) => {
+        console.error("Error en mapa Mapbox:", e);
+        if (e.error?.message?.includes("Forbidden") || e.error?.message?.includes("Unauthorized")) {
+          setMapError("Error de autenticación con el token de Mapbox.");
+        }
+      });
+
+      map.on("click", (e) => {
+        const { lng, lat } = e.lngLat;
+        onMapClick(lat, lng);
+      });
+
+      mapRef.current = map;
+
+      return () => {
+        map.remove();
+        mapRef.current = null;
+      };
+    } catch (err: unknown) {
+      console.error("Excepción al inicializar Mapbox:", err);
+      setMapError(err instanceof Error ? err.message : "Error al cargar Mapbox.");
+    }
+  }, [token]);
+
+  // 2. Actualización del Marcador de Origen (A)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (origin) {
+      if (!originMarkerRef.current) {
+        // Crear elemento DOM personalizado para el marcador de Origen
+        const el = document.createElement("div");
+        el.className = "flex items-center justify-center w-8 h-8 rounded-full bg-blue-600 text-white font-black text-xs shadow-lg border-2 border-white ring-2 ring-blue-500/30 cursor-pointer";
+        el.innerText = "A";
+
+        originMarkerRef.current = new mapboxgl.Marker({ element: el, draggable: true })
+          .setLngLat([origin.longitude, origin.latitude])
+          .setPopup(new mapboxgl.Popup({ offset: 15 }).setHTML("<b class='text-xs text-blue-900'>Punto de Origen (A)</b>"))
+          .addTo(map);
+
+        originMarkerRef.current.on("dragend", () => {
+          const lngLat = originMarkerRef.current?.getLngLat();
+          if (lngLat) onMapClick(lngLat.lat, lngLat.lng);
+        });
+      } else {
+        originMarkerRef.current.setLngLat([origin.longitude, origin.latitude]);
+      }
+    } else if (originMarkerRef.current) {
+      originMarkerRef.current.remove();
+      originMarkerRef.current = null;
+    }
+  }, [origin, mapLoaded]);
+
+  // 3. Actualización del Marcador de Destino (B)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (destination) {
+      if (!destinationMarkerRef.current) {
+        // Crear elemento DOM personalizado para el marcador de Destino
+        const el = document.createElement("div");
+        el.className = "flex items-center justify-center w-8 h-8 rounded-full bg-orange-600 text-white font-black text-xs shadow-lg border-2 border-white ring-2 ring-orange-500/30 cursor-pointer";
+        el.innerText = "B";
+
+        destinationMarkerRef.current = new mapboxgl.Marker({ element: el, draggable: true })
+          .setLngLat([destination.longitude, destination.latitude])
+          .setPopup(new mapboxgl.Popup({ offset: 15 }).setHTML("<b class='text-xs text-orange-900'>Punto de Destino (B)</b>"))
+          .addTo(map);
+
+        destinationMarkerRef.current.on("dragend", () => {
+          const lngLat = destinationMarkerRef.current?.getLngLat();
+          if (lngLat) onMapClick(lngLat.lat, lngLat.lng);
+        });
+      } else {
+        destinationMarkerRef.current.setLngLat([destination.longitude, destination.latitude]);
+      }
+    } else if (destinationMarkerRef.current) {
+      destinationMarkerRef.current.remove();
+      destinationMarkerRef.current = null;
+    }
+  }, [destination, mapLoaded]);
+
+  // 4. Dibujo de la Ruta Vial (GeoJSON LineString)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    const sourceId = "cargoo-route-source";
+    const layerId = "cargoo-route-layer";
+
+    if (routeCoordinates && routeCoordinates.length > 0) {
+      const geojson: GeoJSON.Feature<GeoJSON.LineString> = {
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "LineString",
+          coordinates: routeCoordinates,
+        },
+      };
+
+      const existingSource = map.getSource(sourceId) as mapboxgl.GeoJSONSource | undefined;
+
+      if (existingSource) {
+        existingSource.setData(geojson);
+      } else {
+        map.addSource(sourceId, {
+          type: "geojson",
+          data: geojson,
+        });
+
+        map.addLayer({
+          id: layerId,
+          type: "line",
+          source: sourceId,
+          layout: {
+            "line-join": "round",
+            "line-cap": "round",
+          },
+          paint: {
+            "line-color": "#2563EB", // Brand Blue oficial de CarGoo
+            "line-width": 5,
+            "line-opacity": 0.85,
+          },
+        });
+      }
+
+      // Ajustar vista del mapa para encuadrar la ruta y ambos marcadores
+      const bounds = new mapboxgl.LngLatBounds();
+      routeCoordinates.forEach((coord) => bounds.extend(coord));
+      map.fitBounds(bounds, {
+        padding: { top: 60, bottom: 60, left: 60, right: 60 },
+        maxZoom: 16,
+        duration: 800,
+      });
+    } else {
+      // Eliminar capa y fuente si la ruta se resetea
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+    }
+  }, [routeCoordinates, mapLoaded]);
+
+  return (
+    <div className={`relative w-full rounded-2xl overflow-hidden border border-slate-200 shadow-sm ${className}`}>
+      {/* Contenedor del mapa */}
+      <div ref={mapContainerRef} className="w-full h-full min-h-[360px] sm:min-h-[460px]" />
+
+      {/* Banner de error de mapa */}
+      {mapError && (
+        <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-6 text-center text-white z-20">
+          <div className="max-w-sm">
+            <p className="text-sm font-bold text-red-400 mb-1">Error de Inicialización Mapbox</p>
+            <p className="text-xs text-slate-300">{mapError}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Indicador flotante del modo de selección activo */}
+      <div className="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur-sm px-3.5 py-2 rounded-xl shadow-md border border-slate-200/80 text-xs flex items-center gap-2">
+        <span
+          className={`w-2.5 h-2.5 rounded-full animate-pulse ${
+            activeMode === "origin" ? "bg-blue-600" : "bg-orange-600"
+          }`}
+        />
+        <span className="font-bold text-slate-800">
+          Haz clic en el mapa para fijar:{" "}
+          <span className={activeMode === "origin" ? "text-blue-600 font-extrabold" : "text-orange-600 font-extrabold"}>
+            {activeMode === "origin" ? "ORIGEN (A)" : "DESTINO (B)"}
+          </span>
+        </span>
+      </div>
+
+      {/* Mini guía de atajo al pie del mapa */}
+      <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-10 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-slate-200 text-[11px] text-slate-600 shadow-sm flex items-center gap-3">
+        <span className="flex items-center gap-1 font-bold text-blue-700">
+          <span className="w-2 h-2 rounded-full bg-blue-600" /> A: Origen
+        </span>
+        <span className="flex items-center gap-1 font-bold text-orange-700">
+          <span className="w-2 h-2 rounded-full bg-orange-600" /> B: Destino
+        </span>
+        <span className="hidden sm:inline text-slate-400">| Puedes arrastrar los pines en el mapa</span>
+      </div>
+    </div>
+  );
+}
