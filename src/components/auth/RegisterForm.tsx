@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { UserRole } from "@/types/auth";
 import {
@@ -21,7 +20,6 @@ import {
 } from "lucide-react";
 
 export default function RegisterForm() {
-  const router = useRouter();
   const isConfigured = isSupabaseConfigured();
 
   // Estados del formulario
@@ -45,6 +43,10 @@ export default function RegisterForm() {
 
     if (!fullName.trim()) {
       newErrors.fullName = "El nombre completo es obligatorio.";
+    } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$/.test(fullName.trim())) {
+      newErrors.fullName = "El nombre completo solo puede contener letras y espacios.";
+    } else if (!/^[A-ZÁÉÍÓÚÜÑ]/.test(fullName.trim())) {
+      newErrors.fullName = "El nombre completo debe iniciar con mayúscula.";
     } else if (fullName.trim().length < 3) {
       newErrors.fullName = "El nombre debe tener al menos 3 caracteres.";
     }
@@ -52,7 +54,7 @@ export default function RegisterForm() {
     if (!phone.trim()) {
       newErrors.phone = "El número de teléfono es obligatorio.";
     } else if (!/^9\d{8}$/.test(phone.trim())) {
-      newErrors.phone = "Ingresa un número de celular peruano válido (9 dígitos comenzando con 9).";
+      newErrors.phone = "El número celular peruano debe iniciar con 9 y tener exactamente 9 dígitos.";
     }
 
     if (!email.trim()) {
@@ -124,14 +126,11 @@ export default function RegisterForm() {
           setIsConfirmationPending(true);
         } else {
           setIsSuccess(true);
-          // Redirigir según el rol especificado (Criterio E1)
+          // Redirigir según el rol especificado con recarga para sincronizar cookies en proxy.ts
+          const targetPath = role === "cliente" ? "/quote" : "/carrier/vehicle";
           setTimeout(() => {
-            if (role === "cliente") {
-              router.push("/quote");
-            } else {
-              router.push("/carrier/vehicle");
-            }
-          }, 1500);
+            window.location.assign(targetPath);
+          }, 300);
         }
       }
     } catch (err: unknown) {
@@ -276,7 +275,16 @@ export default function RegisterForm() {
             <input
               type="text"
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(e) => {
+                const onlyLetters = e.target.value
+                  .replace(/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/g, "")
+                  .replace(/^\s+/, "")
+                  .replace(/(^|\s)([a-záéíóúüñ])/g, (_, sep, char) => sep + char.toUpperCase());
+                setFullName(onlyLetters);
+                if (errors.fullName) {
+                  setErrors((prev) => ({ ...prev, fullName: "" }));
+                }
+              }}
               placeholder="Ej. Juan Pérez Quispe"
               className={`w-full pl-11 pr-4 py-3 rounded-xl border text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors ${
                 errors.fullName
@@ -302,9 +310,23 @@ export default function RegisterForm() {
             <Phone className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="tel"
+              inputMode="numeric"
               maxLength={9}
               value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 9);
+                if (digits.length > 0 && !digits.startsWith("9")) {
+                  setErrors((prev) => ({
+                    ...prev,
+                    phone: "El número telefónico en Perú debe iniciar obligatoriamente con 9.",
+                  }));
+                  return;
+                }
+                setPhone(digits);
+                if (errors.phone) {
+                  setErrors((prev) => ({ ...prev, phone: "" }));
+                }
+              }}
               placeholder="987654321"
               className={`w-full pl-11 pr-4 py-3 rounded-xl border text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors ${
                 errors.phone

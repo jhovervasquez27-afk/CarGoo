@@ -15,9 +15,9 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const isConfigured = isSupabaseConfigured();
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(isConfigured);
 
   const fetchProfile = async (userId: string, email: string, metadataRole?: string, metadataName?: string) => {
     try {
@@ -61,35 +61,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isConfigured) {
-      setIsLoading(false);
       return;
     }
 
-    // Comprobar sesión actual activa
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        fetchProfile(
-          session.user.id,
-          session.user.email || "",
-          session.user.user_metadata?.role,
-          session.user.user_metadata?.full_name
-        ).finally(() => setIsLoading(false));
-      } else {
-        setIsLoading(false);
-      }
-    });
+    let isMounted = true;
 
-    // Escuchar cambios de sesión
+    // Escuchar cambios de sesión (incluye INITIAL_SESSION sin duplicar consultas)
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!isMounted) return;
+
       if (session?.user) {
         fetchProfile(
           session.user.id,
           session.user.email || "",
           session.user.user_metadata?.role,
           session.user.user_metadata?.full_name
-        ).finally(() => setIsLoading(false));
+        ).finally(() => {
+          if (isMounted) setIsLoading(false);
+        });
       } else {
         setUser(null);
         setIsLoading(false);
@@ -97,15 +88,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => {
+      isMounted = false;
       subscription.unsubscribe();
     };
   }, [isConfigured]);
 
   const signOut = async () => {
-    if (isConfigured) {
-      await supabase.auth.signOut();
-    }
+    // Limpieza inmediata de estado local para evitar sensación de lag en UI
     setUser(null);
+    if (isConfigured) {
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch {
+        // Ignorar errores de red al cerrar sesión local
+      }
+    }
   };
 
   const refreshProfile = async () => {
