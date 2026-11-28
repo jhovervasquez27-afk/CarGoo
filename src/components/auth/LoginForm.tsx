@@ -2,9 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase/client";
-import { useAuth } from "@/context/AuthContext";
 import {
   Eye,
   EyeOff,
@@ -17,8 +15,6 @@ import {
 } from "lucide-react";
 
 export default function LoginForm() {
-  const router = useRouter();
-  const { refreshProfile } = useAuth();
   const isConfigured = isSupabaseConfigured();
 
   // Estados del formulario
@@ -87,18 +83,14 @@ export default function LoginForm() {
 
       if (data?.user) {
         setIsSuccess(true);
-        await refreshProfile();
 
-        // Determinar rol y redirigir
+        // Determinar rol y redirigir con recarga completa para sincronizar cookies en proxy.ts
         const role = data.user.user_metadata?.role || "cliente";
+        const targetPath = role === "transportista" ? "/carrier/vehicle" : "/quote";
 
         setTimeout(() => {
-          if (role === "transportista") {
-            router.push("/carrier/vehicle");
-          } else {
-            router.push("/quote");
-          }
-        }, 1200);
+          window.location.assign(targetPath);
+        }, 300);
       }
     } catch (err: unknown) {
       setServerError(

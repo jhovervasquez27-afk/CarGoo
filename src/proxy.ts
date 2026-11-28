@@ -2,11 +2,19 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const isProtectedRoute = pathname.startsWith("/carrier") || pathname.startsWith("/quote");
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,
     },
   });
+
+  // Evitar llamadas remotas innecesarias a Supabase en rutas públicas (/, /login, /register)
+  if (!isProtectedRoute) {
+    return response;
+  }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey =
@@ -36,12 +44,10 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Validación segura de autenticación en el servidor usando getUser() y getClaims()
+  // Validación segura de autenticación en el servidor usando getUser() solo en rutas protegidas
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const pathname = request.nextUrl.pathname;
 
   // 1. Control de acceso para rutas exclusivas de transportistas (/carrier/*)
   if (pathname.startsWith("/carrier")) {

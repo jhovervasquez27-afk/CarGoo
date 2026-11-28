@@ -10,9 +10,18 @@ import { Truck, Calculator, LogOut, User, Menu, X, ShieldAlert } from "lucide-re
 export default function Navbar() {
   const { user, isConfigured, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const pathname = usePathname();
 
   const isActive = (path: string) => pathname === path;
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    setMobileMenuOpen(false);
+    await signOut();
+    window.location.assign("/login");
+  };
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
@@ -72,9 +81,10 @@ export default function Navbar() {
                   </span>
                 </div>
                 <button
-                  onClick={() => signOut()}
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
                   title="Cerrar sesión"
-                  className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
+                  className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition disabled:opacity-50"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -148,14 +158,12 @@ export default function Navbar() {
                   </div>
                 </div>
                 <button
-                  onClick={() => {
-                    signOut();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-red-200 text-red-600 font-semibold text-sm hover:bg-red-50"
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-red-200 text-red-600 font-semibold text-sm hover:bg-red-50 disabled:opacity-50"
                 >
                   <LogOut className="w-4 h-4" />
-                  Cerrar sesión
+                  {isSigningOut ? "Cerrando sesión..." : "Cerrar sesión"}
                 </button>
               </div>
             ) : (
