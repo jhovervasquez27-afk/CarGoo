@@ -45,7 +45,7 @@ export default function RouteSelectionStep() {
     }
   );
 
-  const [activeSelectionMode, setActiveSelectionMode] = useState<"origin" | "destination">("destination");
+  const [activeSelectionMode, setActiveSelectionMode] = useState<"origin" | "destination">("origin");
   const [distanceKm, setDistanceKm] = useState<number>(draft.distanceKm || 0);
   const [durationMinutes, setDurationMinutes] = useState<number>(draft.durationMinutes || 0);
   const [routeCoordinates, setRouteCoordinates] = useState<[number, number][]>(draft.routeCoordinates || []);
@@ -122,7 +122,7 @@ export default function RouteSelectionStep() {
   }, [origin, destination, isOriginInCoverage, isDestinationInCoverage]);
 
   // 2. Manejador de clics en el mapa interactivo
-  const handleMapClick = async (lat: number, lng: number) => {
+  const updatePointByType = async (type: "origin" | "destination", lat: number, lng: number) => {
     const addressName = await reverseGeocode(lng, lat);
     const newPoint: GeoPoint = {
       latitude: Number(lat.toFixed(6)),
@@ -130,12 +130,15 @@ export default function RouteSelectionStep() {
       address: addressName,
     };
 
-    if (activeSelectionMode === "origin") {
+    if (type === "origin") {
       setOrigin(newPoint);
-      setActiveSelectionMode("destination"); // Alternar automáticamente al destino
     } else {
       setDestination(newPoint);
     }
+  };
+
+  const handleMapClick = async (lat: number, lng: number) => {
+    await updatePointByType(activeSelectionMode, lat, lng);
   };
 
   // 3. Selección directa desde puntos de referencia conocidos
@@ -473,6 +476,8 @@ export default function RouteSelectionStep() {
                 routeCoordinates={routeCoordinates}
                 activeMode={activeSelectionMode}
                 onMapClick={handleMapClick}
+                onOriginDrag={(lat, lng) => updatePointByType("origin", lat, lng)}
+                onDestinationDrag={(lat, lng) => updatePointByType("destination", lat, lng)}
                 className="h-full"
               />
             </div>

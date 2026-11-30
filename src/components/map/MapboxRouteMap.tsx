@@ -12,6 +12,8 @@ interface MapboxRouteMapProps {
   routeCoordinates?: [number, number][];
   activeMode: "origin" | "destination";
   onMapClick: (lat: number, lng: number) => void;
+  onOriginDrag?: (lat: number, lng: number) => void;
+  onDestinationDrag?: (lat: number, lng: number) => void;
   className?: string;
 }
 
@@ -21,14 +23,31 @@ export default function MapboxRouteMap({
   routeCoordinates,
   activeMode,
   onMapClick,
+  onOriginDrag,
+  onDestinationDrag,
   className = "",
 }: MapboxRouteMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const originMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const destinationMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const onMapClickRef = useRef(onMapClick);
+  const onOriginDragRef = useRef(onOriginDrag);
+  const onDestinationDragRef = useRef(onDestinationDrag);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+
+  useEffect(() => {
+    onMapClickRef.current = onMapClick;
+  }, [onMapClick]);
+
+  useEffect(() => {
+    onOriginDragRef.current = onOriginDrag;
+  }, [onOriginDrag]);
+
+  useEffect(() => {
+    onDestinationDragRef.current = onDestinationDrag;
+  }, [onDestinationDrag]);
 
   const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || "";
 
@@ -66,7 +85,7 @@ export default function MapboxRouteMap({
 
       map.on("click", (e) => {
         const { lng, lat } = e.lngLat;
-        onMapClick(lat, lng);
+        onMapClickRef.current(lat, lng);
       });
 
       mapRef.current = map;
@@ -100,7 +119,13 @@ export default function MapboxRouteMap({
 
         originMarkerRef.current.on("dragend", () => {
           const lngLat = originMarkerRef.current?.getLngLat();
-          if (lngLat) onMapClick(lngLat.lat, lngLat.lng);
+          if (lngLat) {
+            if (onOriginDragRef.current) {
+              onOriginDragRef.current(lngLat.lat, lngLat.lng);
+            } else {
+              onMapClickRef.current(lngLat.lat, lngLat.lng);
+            }
+          }
         });
       } else {
         originMarkerRef.current.setLngLat([origin.longitude, origin.latitude]);
@@ -130,7 +155,13 @@ export default function MapboxRouteMap({
 
         destinationMarkerRef.current.on("dragend", () => {
           const lngLat = destinationMarkerRef.current?.getLngLat();
-          if (lngLat) onMapClick(lngLat.lat, lngLat.lng);
+          if (lngLat) {
+            if (onDestinationDragRef.current) {
+              onDestinationDragRef.current(lngLat.lat, lngLat.lng);
+            } else {
+              onMapClickRef.current(lngLat.lat, lngLat.lng);
+            }
+          }
         });
       } else {
         destinationMarkerRef.current.setLngLat([destination.longitude, destination.latitude]);
