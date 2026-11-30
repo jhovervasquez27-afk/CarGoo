@@ -5,7 +5,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import Logo from "@/components/ui/Logo";
-import { Truck, Calculator, LogOut, User, Menu, X, ShieldAlert } from "lucide-react";
+import {
+  Truck,
+  Calculator,
+  LogOut,
+  User,
+  Menu,
+  X,
+  ShieldAlert,
+  Wallet,
+  ClipboardList,
+} from "lucide-react";
 
 export default function Navbar() {
   const { user, isConfigured, signOut } = useAuth();
@@ -31,7 +41,7 @@ export default function Navbar() {
           <Logo size="md" />
 
           {/* Navegación para escritorio */}
-          <nav className="hidden md:flex items-center gap-8">
+          <nav className="hidden md:flex items-center gap-6">
             <Link
               href="/"
               className={`text-sm font-semibold transition-colors ${
@@ -58,9 +68,21 @@ export default function Navbar() {
               <Truck className="w-4 h-4 text-[#0F2449]" />
               <span>Soy Transportista</span>
             </Link>
+
+            {user?.role === "transportista" && (
+              <Link
+                href="/carrier/requests"
+                className={`text-sm font-semibold flex items-center gap-1.5 transition-colors ${
+                  isActive("/carrier/requests") ? "text-blue-600 font-bold" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <ClipboardList className="w-4 h-4 text-emerald-600" />
+                <span>Solicitudes</span>
+              </Link>
+            )}
           </nav>
 
-          {/* Acciones de Autenticación para escritorio */}
+          {/* Acciones de Autenticación y Billetera para escritorio */}
           <div className="hidden md:flex items-center gap-3">
             {!isConfigured && (
               <span
@@ -73,21 +95,37 @@ export default function Navbar() {
             )}
 
             {user ? (
-              <div className="flex items-center gap-3 pl-2 border-l border-slate-200">
-                <div className="flex flex-col text-right">
-                  <span className="text-xs font-bold text-slate-900">{user.fullName || user.email}</span>
-                  <span className="text-[10px] uppercase font-bold text-blue-600 tracking-wider">
-                    {user.role === "transportista" ? "Transportista" : "Cliente"}
-                  </span>
-                </div>
-                <button
-                  onClick={handleSignOut}
-                  disabled={isSigningOut}
-                  title="Cerrar sesión"
-                  className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition disabled:opacity-50"
+              <div className="flex items-center gap-3">
+                {/* Acceso rápido a Billetera CarGoo (HU-06) */}
+                <Link
+                  href="/wallet"
+                  title="Ver o recargar billetera virtual"
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
+                    isActive("/wallet")
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                  }`}
                 >
-                  <LogOut className="w-4 h-4" />
-                </button>
+                  <Wallet className="w-3.5 h-3.5" />
+                  <span>S/ {(user.saldoDisponible ?? 0).toFixed(2)}</span>
+                </Link>
+
+                <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
+                  <div className="flex flex-col text-right">
+                    <span className="text-xs font-bold text-slate-900">{user.fullName || user.email}</span>
+                    <span className="text-[10px] uppercase font-bold text-blue-600 tracking-wider">
+                      {user.role === "transportista" ? "Transportista" : "Cliente"}
+                    </span>
+                  </div>
+                  <button
+                    onClick={handleSignOut}
+                    disabled={isSigningOut}
+                    title="Cerrar sesión"
+                    className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition disabled:opacity-50"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="flex items-center gap-3">
@@ -109,6 +147,15 @@ export default function Navbar() {
 
           {/* Botón hamburguesa móvil */}
           <div className="flex md:hidden items-center gap-2">
+            {user && (
+              <Link
+                href="/wallet"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold"
+              >
+                <Wallet className="w-3.5 h-3.5" />
+                <span>S/ {(user.saldoDisponible ?? 0).toFixed(2)}</span>
+              </Link>
+            )}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition"
@@ -146,6 +193,31 @@ export default function Navbar() {
             <Truck className="w-5 h-5 text-[#0F2449]" />
             Soy Transportista
           </Link>
+
+          {user?.role === "transportista" && (
+            <Link
+              href="/carrier/requests"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-base font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              <ClipboardList className="w-5 h-5 text-emerald-600" />
+              Panel de Solicitudes
+            </Link>
+          )}
+
+          {user && (
+            <Link
+              href="/wallet"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-between px-3 py-2 rounded-lg text-base font-semibold text-emerald-800 bg-emerald-50"
+            >
+              <span className="flex items-center gap-2">
+                <Wallet className="w-5 h-5 text-emerald-600" />
+                Mi Billetera
+              </span>
+              <span className="font-bold">S/ {(user.saldoDisponible ?? 0).toFixed(2)}</span>
+            </Link>
+          )}
 
           <div className="pt-4 border-t border-slate-200">
             {user ? (

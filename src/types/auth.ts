@@ -7,6 +7,8 @@ export interface UserProfile {
   fullName: string;
   phone?: string;
   role: UserRole;
+  saldoDisponible: number;
+  saldoRetenido: number;
   createdAt: string;
 }
 
