@@ -7,6 +7,8 @@ export interface UserProfile {
   fullName: string;
   phone?: string;
   role: UserRole;
+  avatarPath?: string | null;
+  avatarUrl?: string | null;
   createdAt: string;
 }
 

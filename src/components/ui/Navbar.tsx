@@ -74,6 +74,17 @@ export default function Navbar() {
 
             {user ? (
               <div className="flex items-center gap-3 pl-2 border-l border-slate-200">
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.fullName || user.email}
+                    className="w-9 h-9 rounded-full object-cover border border-slate-200 bg-slate-100 shrink-0"
+                  />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center shrink-0">
+                    <User className="w-4 h-4" />
+                  </div>
+                )}
                 <div className="flex flex-col text-right">
                   <span className="text-xs font-bold text-slate-900">{user.fullName || user.email}</span>
                   <span className="text-[10px] uppercase font-bold text-blue-600 tracking-wider">
@@ -151,7 +162,17 @@ export default function Navbar() {
             {user ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-3 px-3 py-2 bg-slate-50 rounded-lg">
-                  <User className="w-5 h-5 text-blue-600" />
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.fullName || user.email}
+                      className="w-9 h-9 rounded-full object-cover border border-slate-200 bg-white shrink-0"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4" />
+                    </div>
+                  )}
                   <div>
                     <p className="text-sm font-bold text-slate-900">{user.fullName}</p>
                     <p className="text-xs text-slate-500 capitalize">{user.role}</p>

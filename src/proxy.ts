@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isProtectedRoute = pathname.startsWith("/carrier") || pathname.startsWith("/quote");
+  const isGuestOnlyRoute = pathname === "/login" || pathname === "/register";
 
   let response = NextResponse.next({
     request: {
@@ -11,8 +12,8 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Evitar llamadas remotas innecesarias a Supabase en rutas públicas (/, /login, /register)
-  if (!isProtectedRoute) {
+  // Evitar llamadas remotas innecesarias a Supabase en rutas puramente públicas (ej. /)
+  if (!isProtectedRoute && !isGuestOnlyRoute) {
     return response;
   }
 
@@ -44,10 +45,18 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Validación segura de autenticación en el servidor usando getUser() solo en rutas protegidas
+  // Validación segura de autenticación en el servidor usando getUser() solo en rutas protegidas o de acceso
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // 0. Guard de ruta pública (invitados): si ya tiene sesión activa, redirigir a su panel principal
+  if (isGuestOnlyRoute && user) {
+    const userRole = user.user_metadata?.role || "cliente";
+    const url = request.nextUrl.clone();
+    url.pathname = userRole === "transportista" ? "/carrier/vehicle" : "/quote";
+    return NextResponse.redirect(url);
+  }
 
   // 1. Control de acceso para rutas exclusivas de transportistas (/carrier/*)
   if (pathname.startsWith("/carrier")) {

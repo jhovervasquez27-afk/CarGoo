@@ -13,6 +13,20 @@ export interface CarrierProfile {
   updatedAt?: string;
 }
 
+export interface VehiclePhoto {
+  id: string;
+  vehiculoId: string;
+  transportistaId: string;
+  storagePath: string;
+  url: string;
+  fileName?: string | null;
+  mimeType: "image/jpeg" | "image/png" | "image/webp";
+  fileSize: number;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Vehicle {
   id?: string;
   transportistaId: string;
@@ -21,6 +35,7 @@ export interface Vehicle {
   marca: string;
   modelo: string;
   capacidadKg: number;
+  fotos?: VehiclePhoto[];
   createdAt?: string;
   updatedAt?: string;
 }
