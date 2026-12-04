@@ -5,150 +5,92 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import Logo from "@/components/ui/Logo";
-import {
-  Truck,
-  Calculator,
-  LogOut,
-  User,
-  Menu,
-  X,
-  ShieldAlert,
-  Wallet,
-  ClipboardList,
-} from "lucide-react";
+import { Menu, X, ArrowRight, User } from "lucide-react";
 
 export default function Navbar() {
-  const { user, isConfigured, signOut } = useAuth();
+  const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
   const pathname = usePathname();
 
   const isActive = (path: string) => pathname === path;
+  const panelHref =
+    user?.role === "transportista" ? "/carrier/requests" : "/panel/cliente";
 
-  const handleSignOut = async () => {
-    if (isSigningOut) return;
-    setIsSigningOut(true);
-    setMobileMenuOpen(false);
-    await signOut();
-    window.location.assign("/login");
-  };
+  const renderUserAvatar = () =>
+    user?.avatarUrl ? (
+      <img
+        src={user.avatarUrl}
+        alt={user.fullName || user.email}
+        className="w-7 h-7 rounded-full object-cover border border-white/30 shrink-0"
+      />
+    ) : (
+      <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+        <User className="w-4 h-4 text-white" />
+      </span>
+    );
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-50 bg-[#141416]/95 backdrop-blur-md border-b border-white/10 text-white">
+      <div className="max-w-[1280px] mx-auto px-6 sm:px-8">
         <div className="flex items-center justify-between h-20">
-          {/* Logo oficial */}
-          <Logo size="md" />
+          <Logo size="md" variant="light" />
 
-          {/* Navegación para escritorio */}
-          <nav className="hidden md:flex items-center gap-6">
+          {/* Navegación principal pública */}
+          <nav className="hidden md:flex items-center gap-8">
             <Link
               href="/"
-              className={`text-sm font-semibold transition-colors ${
-                isActive("/") ? "text-blue-600 font-bold" : "text-slate-600 hover:text-slate-900"
+              className={`text-[16px] transition-colors ${
+                isActive("/")
+                  ? "text-amber-400 font-bold"
+                  : "text-zinc-400 hover:text-white font-medium"
               }`}
             >
               Inicio
             </Link>
             <Link
               href="/quote"
-              className={`text-sm font-semibold flex items-center gap-1.5 transition-colors ${
-                isActive("/quote") ? "text-blue-600 font-bold" : "text-slate-600 hover:text-slate-900"
+              className={`text-[16px] transition-colors ${
+                isActive("/quote")
+                  ? "text-amber-400 font-bold"
+                  : "text-zinc-400 hover:text-white font-medium"
               }`}
             >
-              <Calculator className="w-4 h-4 text-orange-500" />
-              <span>Cotizar Traslado</span>
+              Cotizar
             </Link>
             <Link
               href="/carrier/vehicle"
-              className={`text-sm font-semibold flex items-center gap-1.5 transition-colors ${
-                isActive("/carrier/vehicle") ? "text-blue-600 font-bold" : "text-slate-600 hover:text-slate-900"
+              className={`text-[16px] transition-colors ${
+                isActive("/carrier/vehicle")
+                  ? "text-amber-400 font-bold"
+                  : "text-zinc-400 hover:text-white font-medium"
               }`}
             >
-              <Truck className="w-4 h-4 text-[#0F2449]" />
-              <span>Soy Transportista</span>
+              Transportistas
             </Link>
-
-            {user?.role === "transportista" && (
-              <Link
-                href="/carrier/requests"
-                className={`text-sm font-semibold flex items-center gap-1.5 transition-colors ${
-                  isActive("/carrier/requests") ? "text-blue-600 font-bold" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <ClipboardList className="w-4 h-4 text-emerald-600" />
-                <span>Solicitudes</span>
-              </Link>
-            )}
           </nav>
 
-          {/* Acciones de Autenticación y Billetera para escritorio */}
+          {/* Acciones de cuenta */}
           <div className="hidden md:flex items-center gap-3">
-            {!isConfigured && (
-              <span
-                title="Supabase en modo local (credenciales pendientes)"
-                className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded-md flex items-center gap-1"
-              >
-                <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-                <span>Modo Local</span>
-              </span>
-            )}
-
             {user ? (
-              <div className="flex items-center gap-3">
-                {/* Acceso rápido a Billetera CarGoo (HU-06) */}
-                <Link
-                  href="/wallet"
-                  title="Ver o recargar billetera virtual"
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
-                    isActive("/wallet")
-                      ? "bg-emerald-600 text-white border-emerald-600"
-                      : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
-                  }`}
-                >
-                  <Wallet className="w-3.5 h-3.5" />
-                  <span>S/ {(user.saldoDisponible ?? 0).toFixed(2)}</span>
-                </Link>
-                  {user.avatarUrl ? (
-                      <img
-                          src={user.avatarUrl}
-                          alt={user.fullName || user.email}
-                          className="w-9 h-9 rounded-full object-cover border border-slate-200 bg-slate-100 shrink-0"
-                      />
-                  ) : (
-                      <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center shrink-0">
-                          <User className="w-4 h-4" />
-                      </div>
-                  )}
-
-                <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
-                  <div className="flex flex-col text-right">
-                    <span className="text-xs font-bold text-slate-900">{user.fullName || user.email}</span>
-                    <span className="text-[10px] uppercase font-bold text-blue-600 tracking-wider">
-                      {user.role === "transportista" ? "Transportista" : "Cliente"}
-                    </span>
-                  </div>
-                  <button
-                    onClick={handleSignOut}
-                    disabled={isSigningOut}
-                    title="Cerrar sesión"
-                    className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition disabled:opacity-50"
-                  >
-                    <LogOut className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+              <Link
+                href={panelHref}
+                className="inline-flex items-center gap-2.5 text-[15px] font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 hover:from-amber-300 hover:to-orange-400 pl-2.5 pr-5 py-2 rounded-full shadow-md shadow-orange-500/20 transition-all"
+              >
+                {renderUserAvatar()}
+                <span>Entrar a Mi panel</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
             ) : (
               <div className="flex items-center gap-3">
                 <Link
                   href="/login"
-                  className="text-sm font-semibold text-slate-700 hover:text-blue-600 px-3 py-2 rounded-lg transition"
+                  className="text-[15px] font-semibold text-zinc-300 hover:text-white px-4 py-2 rounded-full hover:bg-white/5 transition"
                 >
-                  Iniciar sesión
+                  Ingresar
                 </Link>
                 <Link
                   href="/register"
-                  className="text-sm font-bold bg-[#F97316] text-white hover:bg-[#EA580C] px-4 py-2 rounded-lg transition shadow-sm hover:shadow"
+                  className="text-[15px] font-bold bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 hover:from-amber-300 hover:to-orange-400 px-5 py-2.5 rounded-full shadow-md shadow-orange-500/20 transition-all"
                 >
                   Registrarse
                 </Link>
@@ -156,23 +98,14 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Botón hamburguesa móvil */}
-          <div className="flex md:hidden items-center gap-2">
-            {user && (
-              <Link
-                href="/wallet"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold"
-              >
-                <Wallet className="w-3.5 h-3.5" />
-                <span>S/ {(user.saldoDisponible ?? 0).toFixed(2)}</span>
-              </Link>
-            )}
+          {/* Menú móvil */}
+          <div className="flex md:hidden items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition"
+              className="w-10 h-10 rounded-full bg-[#242427] border border-white/10 text-white flex items-center justify-center transition"
               aria-label="Abrir menú"
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
@@ -180,98 +113,53 @@ export default function Navbar() {
 
       {/* Menú móvil desplegable */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-3 shadow-lg">
+        <div className="md:hidden border-t border-white/10 bg-[#141416] px-6 pt-4 pb-8 space-y-3">
           <Link
             href="/"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg text-base font-semibold text-slate-700 hover:bg-slate-100"
+            className="block py-2 text-[19px] font-bold text-white"
           >
             Inicio
           </Link>
           <Link
             href="/quote"
             onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-base font-semibold text-slate-700 hover:bg-slate-100"
+            className="block py-2 text-[19px] font-medium text-zinc-300"
           >
-            <Calculator className="w-5 h-5 text-orange-500" />
-            Cotizar Traslado
+            Cotizar
           </Link>
           <Link
             href="/carrier/vehicle"
             onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-base font-semibold text-slate-700 hover:bg-slate-100"
+            className="block py-2 text-[19px] font-medium text-zinc-300"
           >
-            <Truck className="w-5 h-5 text-[#0F2449]" />
-            Soy Transportista
+            Transportistas
           </Link>
 
-          {user?.role === "transportista" && (
-            <Link
-              href="/carrier/requests"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg text-base font-semibold text-slate-700 hover:bg-slate-100"
-            >
-              <ClipboardList className="w-5 h-5 text-emerald-600" />
-              Panel de Solicitudes
-            </Link>
-          )}
-
-          {user && (
-            <Link
-              href="/wallet"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-between px-3 py-2 rounded-lg text-base font-semibold text-emerald-800 bg-emerald-50"
-            >
-              <span className="flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-emerald-600" />
-                Mi Billetera
-              </span>
-              <span className="font-bold">S/ {(user.saldoDisponible ?? 0).toFixed(2)}</span>
-            </Link>
-          )}
-
-          <div className="pt-4 border-t border-slate-200">
+          <div className="pt-5 border-t border-white/10">
             {user ? (
-              <div className="space-y-3">
-                <div className="flex items-center gap-3 px-3 py-2 bg-slate-50 rounded-lg">
-                  {user.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt={user.fullName || user.email}
-                      className="w-9 h-9 rounded-full object-cover border border-slate-200 bg-white shrink-0"
-                    />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
-                      <User className="w-4 h-4" />
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">{user.fullName}</p>
-                    <p className="text-xs text-slate-500 capitalize">{user.role}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={handleSignOut}
-                  disabled={isSigningOut}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-red-200 text-red-600 font-semibold text-sm hover:bg-red-50 disabled:opacity-50"
-                >
-                  <LogOut className="w-4 h-4" />
-                  {isSigningOut ? "Cerrando sesión..." : "Cerrar sesión"}
-                </button>
-              </div>
+              <Link
+                href={panelHref}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-2.5 py-3 px-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 font-bold text-[16px] text-zinc-950"
+              >
+                {renderUserAvatar()}
+                <span>Entrar a Mi panel</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-center px-4 py-2.5 rounded-lg border border-slate-300 font-semibold text-sm text-slate-700 hover:bg-slate-50"
+                  className="flex items-center justify-center py-3 rounded-full border border-white/25 font-bold text-[16px] text-white"
                 >
-                  Iniciar sesión
+                  Ingresar
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-center px-4 py-2.5 rounded-lg bg-[#F97316] font-bold text-sm text-white hover:bg-[#EA580C]"
+                  className="flex items-center justify-center py-3 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 font-bold text-[16px] text-zinc-950"
                 >
                   Registrarse
                 </Link>

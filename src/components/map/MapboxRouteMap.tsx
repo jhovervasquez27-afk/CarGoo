@@ -50,14 +50,14 @@ export default function MapboxRouteMap({
   }, [onDestinationDrag]);
 
   const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || "";
+  const tokenError =
+    !token || token.includes("placeholder")
+      ? "Token público de Mapbox no configurado en .env.local."
+      : null;
 
   // 1. Inicialización del mapa Mapbox
   useEffect(() => {
-    if (!mapContainerRef.current) return;
-    if (!token || token.includes("placeholder")) {
-      setMapError("Token público de Mapbox no configurado en .env.local.");
-      return;
-    }
+    if (!mapContainerRef.current || tokenError) return;
 
     try {
       mapboxgl.accessToken = token;
@@ -96,9 +96,10 @@ export default function MapboxRouteMap({
       };
     } catch (err: unknown) {
       console.error("Excepción al inicializar Mapbox:", err);
-      setMapError(err instanceof Error ? err.message : "Error al cargar Mapbox.");
+      const message = err instanceof Error ? err.message : "Error al cargar Mapbox.";
+      Promise.resolve().then(() => setMapError(message));
     }
-  }, [token]);
+  }, [token, tokenError]);
 
   // 2. Actualización del Marcador de Origen (A)
   useEffect(() => {
@@ -232,44 +233,44 @@ export default function MapboxRouteMap({
   }, [routeCoordinates, mapLoaded]);
 
   return (
-    <div className={`relative w-full rounded-2xl overflow-hidden border border-slate-200 shadow-sm ${className}`}>
+    <div className={`relative w-full rounded-3xl overflow-hidden border border-zinc-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] ${className}`}>
       {/* Contenedor del mapa */}
-      <div ref={mapContainerRef} className="w-full h-full min-h-[360px] sm:min-h-[460px]" />
+      <div ref={mapContainerRef} className="w-full h-full min-h-[380px] sm:min-h-[480px]" />
 
       {/* Banner de error de mapa */}
-      {mapError && (
-        <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-6 text-center text-white z-20">
+      {(tokenError || mapError) && (
+        <div className="absolute inset-0 bg-[#171717]/85 backdrop-blur-md flex items-center justify-center p-6 text-center text-white z-20">
           <div className="max-w-sm">
-            <p className="text-sm font-bold text-red-400 mb-1">Error de Inicialización Mapbox</p>
-            <p className="text-xs text-slate-300">{mapError}</p>
+            <p className="text-sm font-bold text-amber-400 mb-1">Error de Inicialización Mapbox</p>
+            <p className="text-xs text-zinc-300">{tokenError || mapError}</p>
           </div>
         </div>
       )}
 
       {/* Indicador flotante del modo de selección activo */}
-      <div className="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur-sm px-3.5 py-2 rounded-xl shadow-md border border-slate-200/80 text-xs flex items-center gap-2">
+      <div className="absolute top-3.5 left-3.5 z-10 bg-white/95 backdrop-blur-md px-4 py-2 rounded-full shadow-lg border border-zinc-200/80 text-xs flex items-center gap-2">
         <span
           className={`w-2.5 h-2.5 rounded-full animate-pulse ${
-            activeMode === "origin" ? "bg-blue-600" : "bg-orange-600"
+            activeMode === "origin" ? "bg-[#171717]" : "bg-orange-500"
           }`}
         />
-        <span className="font-bold text-slate-800">
+        <span className="font-semibold text-zinc-700">
           Haz clic en el mapa para fijar:{" "}
-          <span className={activeMode === "origin" ? "text-blue-600 font-extrabold" : "text-orange-600 font-extrabold"}>
+          <span className={activeMode === "origin" ? "text-[#171717] font-extrabold" : "text-orange-600 font-extrabold"}>
             {activeMode === "origin" ? "ORIGEN (A)" : "DESTINO (B)"}
           </span>
         </span>
       </div>
 
       {/* Mini guía de atajo al pie del mapa */}
-      <div className="absolute bottom-3 left-3 right-3 sm:right-auto z-10 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-slate-200 text-[11px] text-slate-600 shadow-sm flex items-center gap-3">
-        <span className="flex items-center gap-1 font-bold text-blue-700">
-          <span className="w-2 h-2 rounded-full bg-blue-600" /> A: Origen
+      <div className="absolute bottom-3.5 left-3.5 right-3.5 sm:right-auto z-10 bg-[#171717]/90 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 text-[11px] text-zinc-300 shadow-lg flex items-center gap-3">
+        <span className="flex items-center gap-1.5 font-bold text-amber-400">
+          <span className="w-2 h-2 rounded-full bg-amber-400" /> A: Origen
         </span>
-        <span className="flex items-center gap-1 font-bold text-orange-700">
-          <span className="w-2 h-2 rounded-full bg-orange-600" /> B: Destino
+        <span className="flex items-center gap-1.5 font-bold text-orange-400">
+          <span className="w-2 h-2 rounded-full bg-orange-400" /> B: Destino
         </span>
-        <span className="hidden sm:inline text-slate-400">| Puedes arrastrar los pines en el mapa</span>
+        <span className="hidden sm:inline text-zinc-400">| Arrastra los pines para ajustar</span>
       </div>
     </div>
   );

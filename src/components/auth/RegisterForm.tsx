@@ -1,17 +1,11 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { UserRole } from "@/types/auth";
-import {
-  IMAGE_ACCEPT_ATTRIBUTE,
-  formatFileSize,
-  validatePhotoFileClient,
-} from "@/lib/photos/validation";
-import { uploadFormDataWithProgress } from "@/lib/photos/uploadClient";
 import {
   Package,
   Truck,
@@ -25,13 +19,11 @@ import {
   Phone,
   ArrowRight,
   ShieldAlert,
-  Camera,
-  Trash2,
 } from "lucide-react";
 
 export default function RegisterForm() {
   const router = useRouter();
-  const { user, isLoading: authLoading, refreshProfile, updateAvatar } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const isConfigured = isSupabaseConfigured();
 
   // Estados del formulario
@@ -40,44 +32,8 @@ export default function RegisterForm() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-
-  // Fotografía de perfil opcional para transportistas
-  const avatarInputRef = useRef<HTMLInputElement>(null);
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (avatarPreviewUrl) {
-        URL.revokeObjectURL(avatarPreviewUrl);
-      }
-    };
-  }, [avatarPreviewUrl]);
-
-  const handleAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (avatarInputRef.current) avatarInputRef.current.value = "";
-
-    const check = validatePhotoFileClient(file);
-    if (!check.valid) {
-      setErrors((prev) => ({ ...prev, avatar: check.error }));
-      return;
-    }
-
-    setErrors((prev) => ({ ...prev, avatar: "" }));
-    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
-    setAvatarFile(file);
-    setAvatarPreviewUrl(URL.createObjectURL(file));
-  };
-
-  const handleClearAvatar = () => {
-    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
-    setAvatarFile(null);
-    setAvatarPreviewUrl(null);
-    if (avatarInputRef.current) avatarInputRef.current.value = "";
-  };
 
   // Estados de control y feedback
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -85,12 +41,19 @@ export default function RegisterForm() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [isConfirmationPending, setIsConfirmationPending] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [photoUploadWarning, setPhotoUploadWarning] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const roleParam = params.get("role");
+    if (roleParam === "transportista" || roleParam === "cliente") {
+      Promise.resolve().then(() => setRole(roleParam));
+    }
+  }, []);
 
   // Guard de ruta pública: si ya existe sesión activa, redirigir a su panel principal
   useEffect(() => {
     if (!authLoading && user && !isSuccess) {
-      const targetPath = user.role === "transportista" ? "/carrier/vehicle" : "/quote";
+      const targetPath = user.role === "transportista" ? "/carrier/vehicle" : "/panel/cliente";
       router.replace(targetPath);
     }
   }, [authLoading, user, isSuccess, router]);
@@ -125,6 +88,12 @@ export default function RegisterForm() {
       newErrors.password = "La contraseña es obligatoria.";
     } else if (password.length < 6) {
       newErrors.password = "La contraseña debe tener un mínimo de 6 caracteres.";
+    }
+
+    if (!confirmPassword) {
+      newErrors.confirmPassword = "Confirma tu contraseña.";
+    } else if (confirmPassword !== password) {
+      newErrors.confirmPassword = "Las contraseñas no coinciden.";
     }
 
     setErrors(newErrors);
@@ -183,43 +152,12 @@ export default function RegisterForm() {
         if (!data.session) {
           setIsConfirmationPending(true);
         } else {
-          // Si seleccionó fotografía de perfil como transportista, subirla usando el token recién emitido
-          let uploadFailedMsg: string | null = null;
-          if (role === "transportista" && avatarFile) {
-            try {
-              const photoForm = new FormData();
-              photoForm.append("file", avatarFile);
-              const uploadRes = await uploadFormDataWithProgress<{
-                avatarPath: string | null;
-                avatarUrl: string | null;
-              }>(
-                "/api/photos/carrier",
-                "POST",
-                photoForm,
-                undefined,
-                {
-                  Authorization: `Bearer ${data.session.access_token}`,
-                }
-              );
-              updateAvatar(uploadRes.avatarPath, uploadRes.avatarUrl);
-              await refreshProfile();
-            } catch (uploadErr: unknown) {
-              uploadFailedMsg =
-                uploadErr instanceof Error
-                  ? uploadErr.message
-                  : "No se pudo guardar la fotografía de perfil durante el registro.";
-              setPhotoUploadWarning(
-                `Tu cuenta fue creada, pero no se pudo subir la fotografía (${uploadFailedMsg}). Podrás subirla desde tu perfil.`
-              );
-            }
-          }
-
           setIsSuccess(true);
           // Redirigir según el rol especificado con recarga para sincronizar cookies en proxy.ts
-          const targetPath = role === "cliente" ? "/quote" : "/carrier/vehicle";
+          const targetPath = role === "cliente" ? "/panel/cliente" : "/carrier/vehicle";
           setTimeout(() => {
             window.location.assign(targetPath);
-          }, uploadFailedMsg ? 2200 : 300);
+          }, 400);
         }
       }
     } catch (err: unknown) {
@@ -233,32 +171,47 @@ export default function RegisterForm() {
 
   if (!authLoading && user && !isSuccess) {
     return (
-      <div className="w-full max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
-        <div className="inline-block animate-spin rounded-full h-7 w-7 border-4 border-slate-200 border-t-[#0F2449] mb-3" />
-        <p className="text-sm font-bold text-[#0F2449]">Ya tienes una sesión activa</p>
-        <p className="text-xs text-slate-500 mt-1">Redirigiendo a tu panel...</p>
+      <div className="w-full max-w-md mx-auto bg-white rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-8 text-center">
+        <div className="inline-block animate-spin rounded-full h-7 w-7 border-4 border-zinc-200 border-t-amber-500 mb-3" />
+        <p className="text-sm font-bold text-zinc-900">Ya tienes una sesión activa</p>
+        <p className="text-xs text-zinc-500 mt-1">Redirigiendo a tu panel...</p>
       </div>
     );
   }
 
+  const inputClass = (field: string) =>
+    `w-full pl-11 pr-4 py-3 rounded-2xl border text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none transition-colors ${
+      errors[field]
+        ? "border-red-400 bg-red-50/30 focus:border-red-500"
+        : "border-black/10 bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-400/20"
+    }`;
+
   return (
-    <div className="w-full max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+    <div className="w-full max-w-md mx-auto bg-white rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-6 sm:p-8">
       {/* Encabezado */}
-      <div className="text-center mb-6">
-        <h1 className="text-2xl sm:text-3xl font-black text-[#0F2449]">Crear Cuenta</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Únete a la red de transporte y mudanzas de Huamanga
+      <div className="text-center mb-7">
+        <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full mb-3">
+          Cuenta CarGoo
+        </span>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-zinc-900">
+          Crear Cuenta
+        </h1>
+        <p className="text-sm text-zinc-500 mt-1">
+          Únete a la red de transporte de Huamanga
         </p>
       </div>
 
       {/* Alerta si Supabase aún no está conectado */}
       {!isConfigured && (
-        <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3">
+        <div className="mb-5 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3">
           <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div>
             <p className="font-bold">Aviso de Entorno Local</p>
             <p className="mt-0.5 text-amber-800">
-              Supabase no cuenta con credenciales activas en <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">.env.local</code>. El formulario valida los datos localmente, pero requerirá la conexión real para persistir el usuario en PostgreSQL.
+              Supabase no cuenta con credenciales activas en{" "}
+              <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">.env.local</code>. El
+              formulario valida los datos localmente, pero requerirá la conexión real para
+              persistir el usuario en PostgreSQL.
             </p>
           </div>
         </div>
@@ -266,7 +219,7 @@ export default function RegisterForm() {
 
       {/* Alerta de Error de Servidor o Validación */}
       {serverError && (
-        <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-3">
+        <div className="mb-5 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
           <p className="leading-relaxed font-medium">{serverError}</p>
         </div>
@@ -274,7 +227,7 @@ export default function RegisterForm() {
 
       {/* Mensaje de Éxito con Sesión Inmediata (Criterio E1) */}
       {isSuccess && (
-        <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-3">
+        <div className="mb-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-3">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
           <div>
             <p className="font-bold">¡Cuenta registrada con éxito!</p>
@@ -285,28 +238,23 @@ export default function RegisterForm() {
         </div>
       )}
 
-      {photoUploadWarning && (
-        <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <p className="leading-relaxed font-medium">{photoUploadWarning}</p>
-        </div>
-      )}
-
       {/* Mensaje si la confirmación por correo está habilitada en Supabase */}
       {isConfirmationPending && (
-        <div className="mb-6 p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-sm flex items-start gap-3">
+        <div className="mb-5 p-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-sm flex items-start gap-3">
           <Mail className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
           <div className="space-y-2">
             <p className="font-bold">Registro recibido — Verificación de correo requerida</p>
             <p className="text-xs text-blue-800 leading-relaxed">
-              Hemos enviado un enlace de confirmación a tu correo <strong>{email}</strong>. Por favor revísalo para activar tu cuenta antes de iniciar sesión.
+              Hemos enviado un enlace de confirmación a tu correo <strong>{email}</strong>. Por
+              favor revísalo para activar tu cuenta antes de iniciar sesión.
             </p>
             <p className="text-[11px] text-blue-600">
-              *(Tip local: Si deseas iniciar sesión sin confirmar correos en desarrollo, desactiva la casilla &quot;Confirm email&quot; en el panel de Supabase).*
+              *(Tip local: Si deseas iniciar sesión sin confirmar correos en desarrollo,
+              desactiva la casilla &quot;Confirm email&quot; en el panel de Supabase).*
             </p>
             <Link
               href="/login"
-              className="inline-block mt-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
+              className="inline-block mt-1 px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
             >
               Ir a Iniciar Sesión
             </Link>
@@ -315,69 +263,47 @@ export default function RegisterForm() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-        {/* Selector de Rol */}
+        {/* Selector de Rol — simple y conciso */}
         <div>
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-            Selecciona tu tipo de cuenta
+          <label className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-2">
+            Tipo de cuenta
           </label>
           <div className="grid grid-cols-2 gap-3">
-            {/* Opción Cliente */}
             <button
               type="button"
               onClick={() => setRole("cliente")}
-              className={`p-3.5 rounded-xl border-2 text-left flex flex-col justify-between transition-all ${
+              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border text-sm font-bold transition-all ${
                 role === "cliente"
-                  ? "border-[#2563EB] bg-blue-50/50 shadow-sm"
-                  : "border-slate-200 hover:border-slate-300 bg-white"
+                  ? "border-amber-500 bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 shadow-md shadow-orange-500/20"
+                  : "border-black/10 bg-white text-zinc-600 hover:border-amber-400/60 hover:text-zinc-900"
               }`}
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className={`p-2 rounded-lg ${role === "cliente" ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600"}`}>
-                  <Package className="w-5 h-5" />
-                </span>
-                <span className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${role === "cliente" ? "border-blue-600" : "border-slate-300"}`}>
-                  {role === "cliente" && <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />}
-                </span>
-              </div>
-              <div>
-                <p className="text-sm font-bold text-slate-900">Soy Cliente</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">Quiero enviar carga o mudarme</p>
-              </div>
+              <Package className="w-4 h-4" />
+              <span>Cliente</span>
             </button>
 
-            {/* Opción Transportista */}
             <button
               type="button"
               onClick={() => setRole("transportista")}
-              className={`p-3.5 rounded-xl border-2 text-left flex flex-col justify-between transition-all ${
+              className={`flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border text-sm font-bold transition-all ${
                 role === "transportista"
-                  ? "border-[#F97316] bg-orange-50/40 shadow-sm"
-                  : "border-slate-200 hover:border-slate-300 bg-white"
+                  ? "border-amber-500 bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 shadow-md shadow-orange-500/20"
+                  : "border-black/10 bg-white text-zinc-600 hover:border-amber-400/60 hover:text-zinc-900"
               }`}
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className={`p-2 rounded-lg ${role === "transportista" ? "bg-[#F97316] text-white" : "bg-slate-100 text-slate-600"}`}>
-                  <Truck className="w-5 h-5" />
-                </span>
-                <span className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${role === "transportista" ? "border-[#F97316]" : "border-slate-300"}`}>
-                  {role === "transportista" && <span className="w-1.5 h-1.5 rounded-full bg-[#F97316]" />}
-                </span>
-              </div>
-              <div>
-                <p className="text-sm font-bold text-slate-900">Soy Transportista</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">Tengo un vehículo de carga</p>
-              </div>
+              <Truck className="w-4 h-4" />
+              <span>Transportista</span>
             </button>
           </div>
         </div>
 
         {/* Nombre Completo */}
         <div>
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+          <label className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">
             Nombre completo *
           </label>
           <div className="relative">
-            <User className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <User className="w-5 h-5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={fullName}
@@ -392,11 +318,7 @@ export default function RegisterForm() {
                 }
               }}
               placeholder="Ej. Juan Pérez Quispe"
-              className={`w-full pl-11 pr-4 py-3 rounded-xl border text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors ${
-                errors.fullName
-                  ? "border-red-400 bg-red-50/30 focus:border-red-500"
-                  : "border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10"
-              }`}
+              className={inputClass("fullName")}
             />
           </div>
           {errors.fullName && (
@@ -409,11 +331,11 @@ export default function RegisterForm() {
 
         {/* Teléfono */}
         <div>
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-            Teléfono de contacto (Huamanga / Perú) *
+          <label className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">
+            Teléfono *
           </label>
           <div className="relative">
-            <Phone className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Phone className="w-5 h-5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="tel"
               inputMode="numeric"
@@ -434,11 +356,7 @@ export default function RegisterForm() {
                 }
               }}
               placeholder="987654321"
-              className={`w-full pl-11 pr-4 py-3 rounded-xl border text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors ${
-                errors.phone
-                  ? "border-red-400 bg-red-50/30 focus:border-red-500"
-                  : "border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10"
-              }`}
+              className={inputClass("phone")}
             />
           </div>
           {errors.phone && (
@@ -451,21 +369,22 @@ export default function RegisterForm() {
 
         {/* Correo Electrónico */}
         <div>
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+          <label className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">
             Correo electrónico *
           </label>
           <div className="relative">
-            <Mail className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Mail className="w-5 h-5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (errors.email) {
+                  setErrors((prev) => ({ ...prev, email: "" }));
+                }
+              }}
               placeholder="correo@ejemplo.com"
-              className={`w-full pl-11 pr-4 py-3 rounded-xl border text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors ${
-                errors.email
-                  ? "border-red-400 bg-red-50/30 focus:border-red-500"
-                  : "border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10"
-              }`}
+              className={inputClass("email")}
             />
           </div>
           {errors.email && (
@@ -478,26 +397,31 @@ export default function RegisterForm() {
 
         {/* Contraseña */}
         <div>
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+          <label className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">
             Contraseña *
           </label>
           <div className="relative">
-            <Lock className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="w-5 h-5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type={showPassword ? "text" : "password"}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (errors.password) {
+                  setErrors((prev) => ({ ...prev, password: "" }));
+                }
+              }}
               placeholder="Mínimo 6 caracteres"
-              className={`w-full pl-11 pr-11 py-3 rounded-xl border text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors ${
+              className={`w-full pl-11 pr-11 py-3 rounded-2xl border text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none transition-colors ${
                 errors.password
                   ? "border-red-400 bg-red-50/30 focus:border-red-500"
-                  : "border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10"
+                  : "border-black/10 bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-400/20"
               }`}
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 transition"
               aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
             >
               {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -511,89 +435,54 @@ export default function RegisterForm() {
           )}
         </div>
 
-        {/* Fotografía de perfil opcional para Transportista */}
-        {role === "transportista" && (
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Fotografía de perfil (Opcional)
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  JPG, JPEG, PNG o WEBP • Máximo 5 MB
-                </p>
-              </div>
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept={IMAGE_ACCEPT_ATTRIBUTE}
-                onChange={handleAvatarSelect}
-                disabled={isSubmitting}
-                className="hidden"
-              />
-            </div>
-
-            <div className="flex items-center gap-4">
-              {avatarPreviewUrl ? (
-                <img
-                  src={avatarPreviewUrl}
-                  alt="Vista previa de perfil"
-                  className="w-16 h-16 rounded-xl object-cover border border-slate-300 bg-white shrink-0"
-                />
-              ) : (
-                <div className="w-16 h-16 rounded-xl bg-orange-100 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
-                  <User className="w-7 h-7" />
-                </div>
-              )}
-
-              <div className="flex-1 min-w-0 space-y-2">
-                {avatarFile && (
-                  <p className="text-xs font-semibold text-slate-700 truncate">
-                    {avatarFile.name} ({formatFileSize(avatarFile.size)})
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => avatarInputRef.current?.click()}
-                    disabled={isSubmitting}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F2449] hover:bg-[#1E3A8A] text-white text-xs font-bold transition disabled:opacity-50"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>{avatarFile ? "Cambiar fotografía" : "Subir fotografía"}</span>
-                  </button>
-                  {avatarFile && (
-                    <button
-                      type="button"
-                      onClick={handleClearAvatar}
-                      disabled={isSubmitting}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold transition disabled:opacity-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Quitar</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {errors.avatar && (
-              <p className="text-xs text-red-600 flex items-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>{errors.avatar}</span>
-              </p>
-            )}
+        {/* Confirmar Contraseña */}
+        <div>
+          <label className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">
+            Confirmar contraseña *
+          </label>
+          <div className="relative">
+            <Lock className="w-5 h-5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type={showPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (errors.confirmPassword) {
+                  setErrors((prev) => ({ ...prev, confirmPassword: "" }));
+                }
+              }}
+              placeholder="Repite tu contraseña"
+              className={`w-full pl-11 pr-11 py-3 rounded-2xl border text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none transition-colors ${
+                errors.confirmPassword
+                  ? "border-red-400 bg-red-50/30 focus:border-red-500"
+                  : "border-black/10 bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-400/20"
+              }`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 transition"
+              aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
+            >
+              {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            </button>
           </div>
-        )}
+          {errors.confirmPassword && (
+            <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+              <AlertCircle className="w-3.5 h-3.5" />
+              {errors.confirmPassword}
+            </p>
+          )}
+        </div>
 
         {/* Botón de Registro */}
         <button
           type="submit"
           disabled={isSubmitting || isSuccess}
-          className={`w-full py-3.5 px-4 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition shadow-md ${
+          className={`w-full py-3.5 px-4 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition shadow-md ${
             isSubmitting || isSuccess
-              ? "bg-slate-400 cursor-not-allowed"
-              : "bg-[#0F2449] hover:bg-[#1E3A8A] active:scale-[0.99]"
+              ? "bg-zinc-400 text-white cursor-not-allowed"
+              : "bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 hover:from-amber-300 hover:to-orange-400 shadow-orange-500/20 active:scale-[0.99]"
           }`}
         >
           {isSubmitting ? (
@@ -607,9 +496,9 @@ export default function RegisterForm() {
         </button>
 
         {/* Enlace para Iniciar Sesión */}
-        <div className="text-center pt-2 text-xs text-slate-600">
+        <div className="text-center pt-2 text-xs text-zinc-600">
           ¿Ya tienes una cuenta registrada?{" "}
-          <Link href="/login" className="font-bold text-blue-600 hover:text-blue-700 underline">
+          <Link href="/login" className="font-bold text-amber-600 hover:text-amber-700 underline">
             Inicia sesión aquí
           </Link>
         </div>

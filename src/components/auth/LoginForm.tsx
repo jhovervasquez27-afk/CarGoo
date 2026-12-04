@@ -35,7 +35,8 @@ export default function LoginForm() {
   // Guard de ruta pública: si ya existe sesión activa, redirigir a su panel principal
   useEffect(() => {
     if (!authLoading && user && !isSuccess) {
-      const targetPath = user.role === "transportista" ? "/carrier/vehicle" : "/quote";
+      const targetPath =
+        user.role === "transportista" ? "/carrier/requests" : "/panel/cliente";
       router.replace(targetPath);
     }
   }, [authLoading, user, isSuccess, router]);
@@ -98,7 +99,8 @@ export default function LoginForm() {
 
         // Determinar rol y redirigir con recarga completa para sincronizar cookies en proxy.ts
         const role = data.user.user_metadata?.role || "cliente";
-        const targetPath = role === "transportista" ? "/carrier/vehicle" : "/quote";
+        const targetPath =
+          role === "transportista" ? "/carrier/requests" : "/panel/cliente";
 
         setTimeout(() => {
           window.location.assign(targetPath);

@@ -161,22 +161,22 @@ export default function CarrierAvatarManager({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-5">
         {/* Avatar actual o predeterminado */}
         <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0">
           {avatarUrl ? (
             <img
               src={avatarUrl}
               alt={`Fotografía de perfil de ${fullName}`}
-              className="w-full h-full rounded-2xl object-cover border-2 border-slate-200 shadow-xs bg-slate-100"
+              className="w-full h-full rounded-3xl object-cover ring-2 ring-amber-400/40 shadow-md bg-zinc-100"
             />
           ) : (
             <div
               aria-label="Avatar predeterminado"
-              className="w-full h-full rounded-2xl bg-orange-100 text-orange-600 border-2 border-orange-200 flex flex-col items-center justify-center font-bold"
+              className="w-full h-full rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 text-zinc-950 flex flex-col items-center justify-center font-bold shadow-md shadow-orange-500/15"
             >
               <User className="w-9 h-9" />
-              <span className="text-[10px] uppercase tracking-wider mt-0.5 text-orange-700">
+              <span className="text-[10px] uppercase tracking-wider mt-0.5 text-zinc-900/80">
                 Sin foto
               </span>
             </div>
@@ -189,19 +189,19 @@ export default function CarrierAvatarManager({
             disabled={isProcessing}
             title={avatarUrl ? "Cambiar fotografía" : "Subir fotografía"}
             aria-label={avatarUrl ? "Cambiar fotografía" : "Subir fotografía"}
-            className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-[#0F2449] hover:bg-[#1E3A8A] text-white flex items-center justify-center shadow-md border-2 border-white transition disabled:opacity-50"
+            className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-[#171717] hover:bg-zinc-800 text-amber-400 flex items-center justify-center shadow-lg border-2 border-white transition disabled:opacity-50 cursor-pointer"
           >
             <Camera className="w-4 h-4" />
           </button>
         </div>
 
         {/* Botones claros y accesibles */}
-        <div className="flex-1 space-y-2">
+        <div className="flex-1 space-y-2.5">
           <div>
-            <p className="text-xs font-bold text-slate-700">
-              Fotografía de perfil del transportista
+            <p className="text-xs font-bold text-[#171717]">
+              Fotografía de perfil
             </p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-zinc-500">
               Formatos permitidos: JPG, JPEG, PNG o WEBP (máximo 5 MB).
             </p>
           </div>
@@ -215,14 +215,14 @@ export default function CarrierAvatarManager({
             className="hidden"
           />
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isProcessing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F2449] hover:bg-[#1E3A8A] text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#171717] hover:bg-zinc-800 text-white text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <Upload className="w-3.5 h-3.5 text-amber-400" />
               <span>{avatarUrl ? "Cambiar fotografía" : "Subir fotografía"}</span>
             </button>
 
@@ -235,7 +235,7 @@ export default function CarrierAvatarManager({
                   setIsDeleteModalOpen(true);
                 }}
                 disabled={isProcessing}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 text-red-700 text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-red-200 bg-red-50/70 hover:bg-red-100 text-red-700 text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Eliminar fotografía</span>
@@ -247,9 +247,9 @@ export default function CarrierAvatarManager({
 
       {/* Vista previa antes de confirmar la carga */}
       {pendingFile && previewUrl && (
-        <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-3">
+        <div className="p-5 rounded-3xl bg-amber-50/70 border border-amber-200/80 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-[#0F2449]">
+            <span className="text-xs font-bold text-[#171717]">
               Vista previa de la nueva fotografía
             </span>
             <button
@@ -257,7 +257,7 @@ export default function CarrierAvatarManager({
               onClick={clearPending}
               disabled={isProcessing}
               aria-label="Cancelar selección"
-              className="p-1 rounded-lg text-slate-500 hover:bg-blue-100 transition disabled:opacity-50"
+              className="p-1.5 rounded-full text-zinc-500 hover:bg-amber-100 transition disabled:opacity-50 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -267,23 +267,23 @@ export default function CarrierAvatarManager({
             <img
               src={previewUrl}
               alt="Vista previa de nueva foto de perfil"
-              className="w-24 h-24 rounded-xl object-cover border border-blue-300 bg-white shrink-0"
+              className="w-24 h-24 rounded-2xl object-cover border border-amber-300 bg-white shrink-0"
             />
             <div className="flex-1 w-full space-y-2 text-center sm:text-left">
-              <p className="text-xs font-bold text-slate-800 truncate">{pendingFile.name}</p>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-xs font-bold text-[#171717] truncate">{pendingFile.name}</p>
+              <p className="text-[11px] text-zinc-600">
                 Tamaño: {formatFileSize(pendingFile.size)}
               </p>
 
               {isProcessing && (
                 <div className="space-y-1">
-                  <div className="w-full h-2 rounded-full bg-blue-200 overflow-hidden">
+                  <div className="w-full h-2 rounded-full bg-amber-200 overflow-hidden">
                     <div
-                      className="h-full bg-blue-600 transition-all duration-200"
+                      className="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-200"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
-                  <p className="text-[11px] font-bold text-blue-700">
+                  <p className="text-[11px] font-bold text-amber-800">
                     Subiendo fotografía... {uploadProgress}%
                   </p>
                 </div>
@@ -294,7 +294,7 @@ export default function CarrierAvatarManager({
                   type="button"
                   onClick={handleConfirmUpload}
                   disabled={isProcessing}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold transition disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-zinc-950 text-xs font-bold transition disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isProcessing ? (
                     <>
@@ -313,7 +313,7 @@ export default function CarrierAvatarManager({
                   type="button"
                   onClick={clearPending}
                   disabled={isProcessing}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition disabled:opacity-50"
+                  className="px-4 py-2 rounded-full border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
                 >
                   Cancelar
                 </button>
@@ -327,7 +327,7 @@ export default function CarrierAvatarManager({
       {errorMessage && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2.5"
+          className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2.5"
         >
           <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
           <p className="font-medium leading-relaxed">{errorMessage}</p>
@@ -337,7 +337,7 @@ export default function CarrierAvatarManager({
       {successMessage && (
         <div
           role="status"
-          className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5"
+          className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5"
         >
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <p className="font-bold">{successMessage}</p>

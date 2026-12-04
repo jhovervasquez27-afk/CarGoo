@@ -14,7 +14,6 @@ import {
   Car,
   Bike,
   Users,
-  CheckCircle2,
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
@@ -110,7 +109,7 @@ export default function QuoteSummaryStep() {
   };
 
   const renderVehicleIcon = (cat: VehicleCategory) => {
-    const iconClass = "w-6 h-6 text-blue-600";
+    const iconClass = "w-6 h-6 text-amber-400";
     switch (cat) {
       case "moto":
         return <Bike className={iconClass} />;
@@ -124,19 +123,19 @@ export default function QuoteSummaryStep() {
 
   if (isOverweight) {
     return (
-      <div className="bg-white rounded-2xl border-2 border-red-300 p-8 shadow-sm text-center space-y-6">
-        <div className="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto shadow-inner">
+      <div className="bg-white/95 backdrop-blur-md rounded-3xl border-2 border-red-200 p-8 sm:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-center space-y-6">
+        <div className="w-16 h-16 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mx-auto">
           <AlertTriangle className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <span className="inline-block px-3 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full uppercase tracking-wider">
+          <span className="inline-block px-3.5 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full uppercase tracking-wider">
             Incompatibilidad de Carga Detectada
           </span>
-          <h2 className="text-2xl font-black text-[#0F2449]">Capacidad Máxima Excedida</h2>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+          <h2 className="text-2xl font-bold text-[#171717]">Capacidad Máxima Excedida</h2>
+          <p className="text-sm text-zinc-600 max-w-lg mx-auto leading-relaxed">
             {weightValidation.errorMessage}
           </p>
-          <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-xl max-w-md mx-auto text-xs text-red-800 flex items-center justify-between">
+          <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl max-w-md mx-auto text-xs text-red-800 flex items-center justify-between">
             <span>
               Peso registrado: <strong className="text-red-900 font-black">{draft.approxWeightKg} kg</strong>
             </span>
@@ -151,10 +150,10 @@ export default function QuoteSummaryStep() {
           <button
             type="button"
             onClick={() => setStep(1)}
-            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#0F2449] hover:bg-[#1E3A8A] font-bold text-xs text-white transition shadow-sm flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-7 py-3 rounded-full bg-[#171717] hover:bg-zinc-800 font-semibold text-xs text-white transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Regresar al Paso 1 para Seleccionar otro Vehículo o Ajustar Peso</span>
+            <ArrowLeft className="w-4 h-4 text-amber-400" />
+            <span>Regresar al Paso 1 para ajustar</span>
           </button>
         </div>
       </div>
@@ -163,14 +162,14 @@ export default function QuoteSummaryStep() {
 
   if (!hasValidData || !quote) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm text-center space-y-5">
-        <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+      <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-zinc-200/80 p-8 sm:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-center space-y-5">
+        <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
           <AlertCircle className="w-7 h-7" />
         </div>
         <div>
-          <h2 className="text-xl font-black text-[#0F2449]">Información incompleta para cotizar</h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">
-            Para calcular el precio exacto de tu servicio, es necesario completar la configuración de carga y trazar la ruta en el mapa de Huamanga.
+          <h2 className="text-xl font-bold text-[#171717]">Información incompleta para cotizar</h2>
+          <p className="text-sm text-zinc-500 mt-1 max-w-md mx-auto">
+            Completa la configuración de carga y traza la ruta en el mapa de Huamanga para ver el presupuesto exacto.
           </p>
         </div>
 
@@ -178,16 +177,16 @@ export default function QuoteSummaryStep() {
           <button
             type="button"
             onClick={() => setStep(1)}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-300 font-bold text-xs text-slate-700 hover:bg-slate-50 transition"
+            className="w-full sm:w-auto px-6 py-3 rounded-full border border-zinc-200 font-semibold text-xs text-zinc-700 hover:bg-zinc-50 transition cursor-pointer"
           >
-            ← Ir a Configurar Carga (Paso 1)
+            ← Configurar Carga (Paso 1)
           </button>
           <button
             type="button"
             onClick={() => setStep(2)}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#0F2449] hover:bg-[#1E3A8A] font-bold text-xs text-white transition shadow-sm"
+            className="w-full sm:w-auto px-6 py-3 rounded-full bg-[#171717] hover:bg-zinc-800 font-semibold text-xs text-white transition shadow-sm cursor-pointer"
           >
-            ← Ir a Seleccionar Ruta (Paso 2)
+            ← Seleccionar Ruta (Paso 2)
           </button>
         </div>
       </div>
@@ -196,126 +195,128 @@ export default function QuoteSummaryStep() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Encabezado del Paso 3 */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+      {/* 1. Resumen de Carga y Ruta */}
+      <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-zinc-200/80 p-6 sm:p-9 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-100">
           <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-600" />
-              <span>Paso 3 de 3 • Cotización y Confirmación (HU-05 / HU-07)</span>
-            </div>
-            <h2 className="text-2xl font-black text-[#0F2449]">Cotización Automática del Flete</h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Resumen integral de tu solicitud y presupuesto generado en base al kilometraje real en Huamanga.
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-3">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              Paso 3 de 3 · Cotización y Confirmación
+            </span>
+            <h2 className="text-[24px] sm:text-[28px] font-bold text-[#171717] tracking-[-0.02em]">
+              Resumen del Servicio
+            </h2>
+            <p className="text-[14px] text-zinc-500 mt-1">
+              Revisa el detalle completo y confirma tu solicitud para notificar a conductores compatibles.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-zinc-200 bg-zinc-50 hover:bg-white text-zinc-700 text-xs font-semibold transition cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
-              <span>Modificar Ruta</span>
+              <ArrowLeft className="w-3.5 h-3.5 text-zinc-500" />
+              <span>Editar Ruta</span>
             </button>
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-zinc-200 bg-zinc-50 hover:bg-white text-zinc-700 text-xs font-semibold transition cursor-pointer"
             >
-              <span>Modificar Carga</span>
+              <span>Editar Carga</span>
             </button>
           </div>
         </div>
 
-        {/* 2. Tarjetas de Resumen: Carga y Ruta */}
+        {/* 2. Tarjetas alternadas: Carga (Oscura) y Ruta (Clara) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-6">
-          <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200/70">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+          <div className="p-6 rounded-3xl bg-[#171717] text-white space-y-4 shadow-[0_12px_30px_rgb(0,0,0,0.12)]">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                 Detalle del Transporte
               </span>
-              <span className="text-[10px] font-extrabold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full uppercase">
-                HU-03
+              <span className="text-[10px] font-bold text-amber-300 bg-amber-400/15 px-2.5 py-1 rounded-full uppercase">
+                Vehículo y carga
               </span>
             </div>
 
-            <div className="flex items-start gap-3">
-              <div className="w-11 h-11 rounded-xl bg-blue-100 flex items-center justify-center shrink-0">
+            <div className="flex items-start gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center shrink-0">
                 {renderVehicleIcon(vehicleCategory)}
               </div>
               <div>
-                <h3 className="text-sm font-black text-[#0F2449]">{vehicleConfig.name}</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Capacidad de carga: Hasta {vehicleConfig.maxCapacityKg} kg
+                <h3 className="text-[16px] font-bold text-white">{vehicleConfig.name}</h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Capacidad máxima: {vehicleConfig.maxCapacityKg} kg
                 </p>
               </div>
             </div>
 
-            <div className="text-xs space-y-1.5 pt-1 text-slate-700">
+            <div className="text-xs space-y-2 pt-1 text-zinc-300">
               <p>
-                <b className="font-semibold text-slate-900">Bienes:</b>{" "}
-                <span className="italic font-medium">"{draft.description}"</span>
+                <span className="font-semibold text-white">Bienes:</span>{" "}
+                <span className="italic">&ldquo;{draft.description}&rdquo;</span>
               </p>
               <p>
-                <b className="font-semibold text-slate-900">Bultos / Peso aprox.:</b>{" "}
-                {draft.packageCount !== null ? `${draft.packageCount} bultos` : "No especificado"} •{" "}
+                <span className="font-semibold text-white">Bultos / Peso aprox.:</span>{" "}
+                {draft.packageCount !== null ? `${draft.packageCount} bultos` : "No especificado"} ·{" "}
                 {draft.approxWeightKg !== null ? `${draft.approxWeightKg} kg` : "No especificado"}
               </p>
-              <p className="flex items-center gap-1.5 font-semibold text-slate-900">
-                <Users className="w-3.5 h-3.5 text-blue-600" />
+              <p className="flex items-center gap-1.5 font-semibold text-white">
+                <Users className="w-3.5 h-3.5 text-amber-400" />
                 <span>Ayudantes:</span>{" "}
-                <span className={draft.needHelpers ? "text-blue-700" : "text-slate-600"}>
+                <span className={draft.needHelpers ? "text-amber-300" : "text-zinc-400"}>
                   {draft.needHelpers ? "1 ayudante requerido (+S/ 20.00)" : "Sin ayudantes (S/ 0.00)"}
                 </span>
               </p>
             </div>
           </div>
 
-          <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200/70">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+          <div className="p-6 rounded-3xl bg-zinc-50/90 border border-zinc-200/80 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-200/70">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                 Itinerario y Distancia
               </span>
-              <span className="text-[10px] font-extrabold text-orange-700 bg-orange-100 px-2 py-0.5 rounded-full uppercase">
-                HU-04
+              <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full uppercase">
+                Ruta Mapbox
               </span>
             </div>
 
-            <div className="text-xs space-y-2 text-slate-700">
-              <div className="flex items-start gap-2">
-                <span className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] font-bold shrink-0 mt-0.5">
+            <div className="text-xs space-y-3 text-zinc-700">
+              <div className="flex items-start gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-[#171717] text-amber-400 flex items-center justify-center text-[10px] font-black shrink-0 mt-0.5">
                   A
                 </span>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Origen</span>
-                  <p className="font-semibold text-slate-900 leading-snug">{draft.origin?.address}</p>
+                  <span className="text-[10px] uppercase font-bold text-zinc-400 block">Origen</span>
+                  <p className="font-semibold text-[#171717] leading-snug">{draft.origin?.address}</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-2">
-                <span className="w-4 h-4 rounded-full bg-orange-600 text-white flex items-center justify-center text-[9px] font-bold shrink-0 mt-0.5">
+              <div className="flex items-start gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-orange-500 text-white flex items-center justify-center text-[10px] font-black shrink-0 mt-0.5">
                   B
                 </span>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Destino</span>
-                  <p className="font-semibold text-slate-900 leading-snug">{draft.destination?.address}</p>
+                  <span className="text-[10px] uppercase font-bold text-zinc-400 block">Destino</span>
+                  <p className="font-semibold text-[#171717] leading-snug">{draft.destination?.address}</p>
                 </div>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-200/70 grid grid-cols-2 gap-2 text-xs">
+            <div className="pt-3 border-t border-zinc-200/70 grid grid-cols-2 gap-3 text-xs">
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Distancia Vial</span>
-                <span className="text-xs font-black text-blue-700">
+                <span className="text-[10px] uppercase font-bold text-zinc-400 block">Distancia Vial</span>
+                <span className="text-sm font-bold text-[#171717]">
                   {distanceKm} km {draft.durationMinutes > 0 && `(~${draft.durationMinutes} min)`}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Fecha y Hora</span>
-                <span className="text-xs font-bold text-slate-800">
-                  {draft.scheduledDate} a las {draft.scheduledTime}
+                <span className="text-[10px] uppercase font-bold text-zinc-400 block">Fecha y Hora</span>
+                <span className="text-sm font-bold text-[#171717]">
+                  {draft.scheduledDate} · {draft.scheduledTime}
                 </span>
               </div>
             </div>
@@ -324,103 +325,105 @@ export default function QuoteSummaryStep() {
       </div>
 
       {/* 3. Tarjeta Principal de Cotización */}
-      <div className="bg-white rounded-2xl border-2 border-blue-600/30 p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+      <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-zinc-200/80 p-6 sm:p-9 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-100">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200/70 text-amber-600 flex items-center justify-center">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-black text-[#0F2449]">Desglose Matemático de la Tarifa</h3>
-              <p className="text-xs text-slate-500">
-                Cálculo: Tarifa Base + (Km × Costo/Km) + Ayudante
+              <h3 className="text-[19px] font-bold text-[#171717]">Desglose de la Tarifa</h3>
+              <p className="text-xs text-zinc-500">
+                Tarifa Base + (Km × Costo/Km) + Ayudante
               </p>
             </div>
           </div>
 
           <div className="text-left sm:text-right">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+            <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block">
               Precio Total Estimado
             </span>
-            <span className="text-3xl sm:text-4xl font-black text-[#0F2449]">
+            <span className="text-3xl sm:text-4xl font-bold text-[#171717] tracking-tight">
               S/ {quote.totalPrice.toFixed(2)}
             </span>
           </div>
         </div>
 
         <div className="space-y-3 text-xs sm:text-sm">
-          <div className="flex items-center justify-between py-1 text-slate-600">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-slate-400" />
+          <div className="flex items-center justify-between py-1.5 text-zinc-600">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2 h-2 rounded-full bg-zinc-400" />
               <span>Tarifa Base ({vehicleConfig.name})</span>
             </div>
-            <span className="font-bold text-slate-900">S/ {quote.basePrice.toFixed(2)}</span>
+            <span className="font-bold text-[#171717]">S/ {quote.basePrice.toFixed(2)}</span>
           </div>
 
-          <div className="flex items-center justify-between py-1 text-slate-600">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-500" />
+          <div className="flex items-center justify-between py-1.5 text-zinc-600">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
               <span>
                 Distancia vial recorrida ({distanceKm} km × S/ {vehicleConfig.costPerKm.toFixed(2)}/km)
               </span>
             </div>
-            <span className="font-bold text-slate-900">S/ {quote.distancePrice.toFixed(2)}</span>
+            <span className="font-bold text-[#171717]">S/ {quote.distancePrice.toFixed(2)}</span>
           </div>
 
-          <div className="flex items-center justify-between py-1 text-slate-600">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between py-1.5 text-zinc-600">
+            <div className="flex items-center gap-2.5">
               <span className="w-2 h-2 rounded-full bg-orange-500" />
               <span>
-                Personal de apoyo para carga ({helpersCount} ayudante{helpersCount !== 1 ? "s" : ""})
+                Personal de apoyo ({helpersCount} ayudante{helpersCount !== 1 ? "s" : ""})
               </span>
             </div>
-            <span className="font-bold text-slate-900">S/ {quote.helpersPrice.toFixed(2)}</span>
+            <span className="font-bold text-[#171717]">S/ {quote.helpersPrice.toFixed(2)}</span>
           </div>
 
-          <div className="pt-3 border-t-2 border-slate-100 flex items-center justify-between font-extrabold text-base text-[#0F2449]">
+          <div className="pt-4 border-t border-zinc-100 flex items-center justify-between font-bold text-base text-[#171717]">
             <span>Total Liquidación Estimada</span>
-            <span className="text-xl font-black text-blue-700">S/ {quote.totalPrice.toFixed(2)}</span>
+            <span className="text-xl font-bold text-amber-600">S/ {quote.totalPrice.toFixed(2)}</span>
           </div>
         </div>
 
         {/* 4. Distribución del Pago */}
-        <div className="pt-4 border-t border-slate-100">
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-3">
-            Distribución del Pago Prevista (Modelo Económico CarGoo):
+        <div className="pt-4 border-t border-zinc-100">
+          <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider block mb-3">
+            Distribución del Pago (Modelo CarGoo):
           </span>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1.5">
+            <div className="p-5 rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 text-zinc-950 space-y-1.5 shadow-md shadow-orange-500/15">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-blue-900">15% Depósito en Plataforma</span>
-                <span className="text-[10px] font-extrabold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
+                <span className="text-xs font-bold">15% Depósito en Plataforma</span>
+                <span className="text-[10px] font-extrabold bg-[#171717]/15 px-2.5 py-0.5 rounded-full">
                   Retención Virtual
                 </span>
               </div>
-              <p className="text-2xl font-black text-blue-900">S/ {quote.depositAmount.toFixed(2)}</p>
-              <p className="text-[11px] text-slate-500 leading-snug">
-                Se bloqueará de tu Billetera CarGoo al confirmar para publicar la solicitud a transportistas.
+              <p className="text-2xl font-bold tracking-tight">S/ {quote.depositAmount.toFixed(2)}</p>
+              <p className="text-[11px] text-zinc-900/80 leading-snug">
+                Se bloqueará de tu billetera al confirmar para publicar tu solicitud.
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+            <div className="p-5 rounded-3xl bg-emerald-50/80 border border-emerald-200/80 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-900">85% Saldo al Transportista</span>
-                <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  Efectivo
+                <span className="text-xs font-bold text-emerald-900">85% Saldo al Conductor</span>
+                <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                  Directo / Efectivo
                 </span>
               </div>
-              <p className="text-2xl font-black text-emerald-900">S/ {quote.cashAmount.toFixed(2)}</p>
-              <p className="text-[11px] text-slate-500 leading-snug">
-                Monto que pagarás directamente en efectivo al transportista al completar el flete en destino.
+              <p className="text-2xl font-bold text-emerald-900 tracking-tight">
+                S/ {quote.cashAmount.toFixed(2)}
+              </p>
+              <p className="text-[11px] text-emerald-800/75 leading-snug">
+                Monto que pagas directamente al transportista independiente al finalizar el traslado.
               </p>
             </div>
           </div>
         </div>
 
-        {/* 5. Verificación de Saldo en Billetera (HU-07 E2) */}
+        {/* 5. Verificación de Saldo en Billetera */}
         <div
-          className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          className={`p-5 rounded-3xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
             hasEnoughBalance
               ? "bg-emerald-50/60 border-emerald-200 text-emerald-900"
               : "bg-amber-50 border-amber-300 text-amber-900"
@@ -451,7 +454,7 @@ export default function QuoteSummaryStep() {
           {!hasEnoughBalance && (
             <Link
               href="/wallet"
-              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 transition"
+              className="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#171717] hover:bg-zinc-800 text-white font-semibold text-xs shrink-0 transition"
             >
               Recargar Billetera →
             </Link>
@@ -459,17 +462,17 @@ export default function QuoteSummaryStep() {
         </div>
 
         {submitError && (
-          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
+          <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{submitError}</span>
           </div>
         )}
 
-        {/* 6. Barra de Acciones HU-07 */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Info className="w-4 h-4 text-blue-600 shrink-0" />
-            <span>Al confirmar, la solicitud aparecerá en tiempo real a los transportistas.</span>
+        {/* 6. Barra de Acciones */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t border-zinc-100">
+          <div className="flex items-center gap-2 text-xs text-zinc-500">
+            <Info className="w-4 h-4 text-amber-500 shrink-0" />
+            <span>Al confirmar, la solicitud aparecerá en tiempo real a transportistas disponibles.</span>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -477,7 +480,7 @@ export default function QuoteSummaryStep() {
               type="button"
               onClick={() => setStep(2)}
               disabled={isSubmitting}
-              className="w-full sm:w-auto px-5 py-3 rounded-xl border border-slate-300 font-bold text-xs text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
+              className="w-full sm:w-auto px-5 py-3 rounded-full border border-zinc-200 font-semibold text-xs text-zinc-700 hover:bg-zinc-50 transition disabled:opacity-50 cursor-pointer"
             >
               ← Modificar Ruta
             </button>
@@ -486,7 +489,7 @@ export default function QuoteSummaryStep() {
               type="button"
               onClick={handleConfirmarSolicitud}
               disabled={!hasEnoughBalance || isSubmitting}
-              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm cursor-pointer disabled:cursor-not-allowed"
+              className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 disabled:from-zinc-200 disabled:to-zinc-200 disabled:text-zinc-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 transition shadow-lg shadow-orange-500/20 cursor-pointer disabled:cursor-not-allowed disabled:shadow-none"
             >
               {isSubmitting ? (
                 <>
