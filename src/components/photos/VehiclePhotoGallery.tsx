@@ -398,21 +398,21 @@ export default function VehiclePhotoGallery({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+    <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-zinc-200/80 p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-5">
       {/* Encabezado claro con identificación del vehículo */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-100">
         <div>
           <div className="flex items-center gap-2">
-            <Camera className="w-5 h-5 text-[#F97316]" />
-            <h3 className="text-lg font-black text-[#0F2449]">
+            <Camera className="w-5 h-5 text-amber-500" />
+            <h3 className="text-lg font-bold text-[#171717]">
               Fotografías del Vehículo
             </h3>
           </div>
-          <p className="text-xs font-semibold text-slate-600 mt-1">
-            Vehículo: <span className="text-[#0F2449] font-bold">{vehicleLabel}</span>
+          <p className="text-xs font-semibold text-zinc-600 mt-1">
+            Vehículo: <span className="text-[#171717] font-bold">{vehicleLabel}</span>
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Formatos JPG, JPEG, PNG o WEBP • Máximo 5 MB por foto • Hasta {MAX_VEHICLE_PHOTOS} fotos (
+          <p className="text-[11px] text-zinc-500 mt-0.5">
+            Formatos JPG, JPEG, PNG o WEBP · Máximo 5 MB por foto · Hasta {MAX_VEHICLE_PHOTOS} fotos (
             {currentCount}/{MAX_VEHICLE_PHOTOS} usadas)
           </p>
         </div>
@@ -440,9 +440,9 @@ export default function VehiclePhotoGallery({
             type="button"
             onClick={() => addInputRef.current?.click()}
             disabled={isProcessing || remainingSlots === 0}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F2449] hover:bg-[#1E3A8A] text-white text-xs font-bold transition shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#171717] hover:bg-zinc-800 text-white text-xs font-semibold transition shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 text-amber-400" />
             <span>
               {currentCount === 0 ? "Subir fotografía" : "Agregar más fotos"}
             </span>
@@ -627,21 +627,21 @@ export default function VehiclePhotoGallery({
       {vehiculoId && (
         <>
           {photos.length === 0 ? (
-            <div className="border-2 border-dashed border-slate-200 rounded-xl p-8 text-center bg-slate-50/70">
-              <ImageIcon className="w-10 h-10 text-slate-400 mx-auto mb-2" />
-              <p className="text-sm font-bold text-slate-700">
+            <div className="border-2 border-dashed border-zinc-200 rounded-3xl p-8 text-center bg-zinc-50/70">
+              <ImageIcon className="w-10 h-10 text-zinc-400 mx-auto mb-2" />
+              <p className="text-sm font-bold text-[#171717]">
                 Este vehículo aún no tiene fotografías
               </p>
-              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+              <p className="text-xs text-zinc-500 mt-1 max-w-md mx-auto">
                 Sube fotos claras de tu vehículo (frente, lateral y espacio de carga) para generar mayor confianza en los clientes.
               </p>
               <button
                 type="button"
                 onClick={() => addInputRef.current?.click()}
                 disabled={isProcessing}
-                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0F2449] hover:bg-[#1E3A8A] text-white text-xs font-bold transition disabled:opacity-50"
+                className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#171717] hover:bg-zinc-800 text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
               >
-                <Camera className="w-4 h-4" />
+                <Camera className="w-4 h-4 text-amber-400" />
                 <span>Subir fotografía</span>
               </button>
             </div>

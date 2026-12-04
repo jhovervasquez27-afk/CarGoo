@@ -1,11 +1,11 @@
-import QuoteClient from "./QuoteClient";
+import PublicQuoteLanding from "@/components/quote/PublicQuoteLanding";
 
 export const metadata = {
-  title: "Configurar Carga y Cotizar Traslado | CarGoo Huamanga",
+  title: "Cotizar Traslado | CarGoo®",
   description:
-    "Selecciona la modalidad de vehículo, describe tu carga e indica necesidad de ayudantes en Huamanga, Ayacucho.",
+    "Conoce nuestras modalidades de movilidad, cálculo de distancias en Huamanga y tarifas transparentes.",
 };
 
 export default function QuotePage() {
-  return <QuoteClient />;
+  return <PublicQuoteLanding />;
 }

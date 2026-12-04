@@ -1,14 +1,11 @@
-import CarrierVehicleForm from "@/components/carrier/CarrierVehicleForm";
+import PublicCarrierLanding from "@/components/carrier/PublicCarrierLanding";
 
 export const metadata = {
-  title: "Perfil y Datos del Vehículo | CarGoo Transportistas",
-  description: "Registra tu licencia y vehículo para habilitarte como transportista en Huamanga.",
+  title: "Transportistas | CarGoo®",
+  description:
+    "Únete a la red de transportistas verificados en Huamanga y recibe cotizaciones compatibles con tu vehículo.",
 };
 
 export default function CarrierVehiclePage() {
-  return (
-    <div className="min-h-[calc(100vh-10rem)] px-4 py-8 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      <CarrierVehicleForm />
-    </div>
-  );
+  return <PublicCarrierLanding />;
 }
