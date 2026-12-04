@@ -1,45 +1,46 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuote } from "@/context/QuoteContext";
+import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase/client";
 import { calculateQuote, validateCargoWeight } from "@/lib/pricing/calculator";
-import { VEHICLE_CONFIGS, COST_PER_HELPER } from "@/lib/constants/vehicles";
+import { VEHICLE_CONFIGS } from "@/lib/constants/vehicles";
 import { VehicleCategory } from "@/types/vehicle";
 import {
   Truck,
   Car,
   Bike,
-  Package,
-  Scale,
-  MapPin,
-  Calendar,
-  Clock,
   Users,
-  UserCheck,
   CheckCircle2,
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
   Info,
-  Banknote,
-  ShieldCheck,
   Receipt,
   Sparkles,
+  Wallet,
+  Loader2,
 } from "lucide-react";
 
 export default function QuoteSummaryStep() {
-  const { draft, setStep } = useQuote();
+  const router = useRouter();
+  const { user, refreshProfile } = useAuth();
+  const { draft, setStep, resetDraft } = useQuote();
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const vehicleCategory = draft.vehicleCategory || "camioneta";
   const vehicleConfig = VEHICLE_CONFIGS[vehicleCategory] || VEHICLE_CONFIGS.camioneta;
   const helpersCount = draft.needHelpers ? 1 : 0;
   const distanceKm = draft.distanceKm || 0;
 
-  // Validación de compatibilidad de peso informado contra la capacidad del vehículo
   const weightValidation = validateCargoWeight(vehicleCategory, draft.approxWeightKg);
   const isOverweight = !weightValidation.isValid;
 
-  // Validación de pre-condiciones: verificar que existan datos suficientes de HU-03 y HU-04 y no exista incompatibilidad
   const hasValidData =
     Boolean(draft.vehicleCategory) &&
     Boolean(draft.description) &&
@@ -50,7 +51,6 @@ export default function QuoteSummaryStep() {
     Boolean(draft.scheduledTime) &&
     !isOverweight;
 
-  // Cálculo de la cotización mediante el algoritmo centralizado
   const quote = useMemo(() => {
     if (!hasValidData) return null;
     try {
@@ -65,7 +65,50 @@ export default function QuoteSummaryStep() {
     }
   }, [hasValidData, vehicleCategory, distanceKm, helpersCount, draft.approxWeightKg]);
 
-  // Icono según modalidad
+  const saldoDisponible = user?.saldoDisponible ?? 0;
+  const hasEnoughBalance = quote ? saldoDisponible >= quote.depositAmount : false;
+
+  const handleConfirmarSolicitud = async () => {
+    if (!quote || !draft.origin || !draft.destination || isSubmitting) return;
+    setSubmitError(null);
+
+    if (!hasEnoughBalance) {
+      setSubmitError(
+        `Saldo insuficiente. Necesitas S/ ${quote.depositAmount.toFixed(2)} para cubrir el 15% de depósito.`
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.rpc("confirmar_y_publicar_solicitud", {
+        p_categoria_vehiculo: vehicleCategory,
+        p_descripcion_carga: draft.description,
+        p_requiere_ayudantes: Boolean(draft.needHelpers),
+        p_origen_texto: draft.origin.address,
+        p_destino_texto: draft.destination.address,
+        p_distancia_km: distanceKm,
+        p_fecha_servicio: draft.scheduledDate,
+        p_hora_salida: draft.scheduledTime,
+        p_precio_total: quote.totalPrice,
+      });
+
+      if (error) throw error;
+
+      await refreshProfile();
+      resetDraft();
+      router.push("/requests");
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error al confirmar y publicar tu solicitud.";
+      setSubmitError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const renderVehicleIcon = (cat: VehicleCategory) => {
     const iconClass = "w-6 h-6 text-blue-600";
     switch (cat) {
@@ -79,7 +122,6 @@ export default function QuoteSummaryStep() {
     }
   };
 
-  // Vista en caso de incompatibilidad de peso detectada
   if (isOverweight) {
     return (
       <div className="bg-white rounded-2xl border-2 border-red-300 p-8 shadow-sm text-center space-y-6">
@@ -90,15 +132,18 @@ export default function QuoteSummaryStep() {
           <span className="inline-block px-3 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full uppercase tracking-wider">
             Incompatibilidad de Carga Detectada
           </span>
-          <h2 className="text-2xl font-black text-[#0F2449]">
-            Capacidad Máxima Excedida
-          </h2>
+          <h2 className="text-2xl font-black text-[#0F2449]">Capacidad Máxima Excedida</h2>
           <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
             {weightValidation.errorMessage}
           </p>
           <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-xl max-w-md mx-auto text-xs text-red-800 flex items-center justify-between">
-            <span>Peso registrado: <strong className="text-red-900 font-black">{draft.approxWeightKg} kg</strong></span>
-            <span>Capacidad {vehicleConfig.name}: <strong className="text-red-900 font-black">{vehicleConfig.maxCapacityKg} kg</strong></span>
+            <span>
+              Peso registrado: <strong className="text-red-900 font-black">{draft.approxWeightKg} kg</strong>
+            </span>
+            <span>
+              Capacidad {vehicleConfig.name}:{" "}
+              <strong className="text-red-900 font-black">{vehicleConfig.maxCapacityKg} kg</strong>
+            </span>
           </div>
         </div>
 
@@ -116,7 +161,6 @@ export default function QuoteSummaryStep() {
     );
   }
 
-  // Vista en caso de datos incompletos
   if (!hasValidData || !quote) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm text-center space-y-5">
@@ -124,9 +168,7 @@ export default function QuoteSummaryStep() {
           <AlertCircle className="w-7 h-7" />
         </div>
         <div>
-          <h2 className="text-xl font-black text-[#0F2449]">
-            Información incompleta para cotizar
-          </h2>
+          <h2 className="text-xl font-black text-[#0F2449]">Información incompleta para cotizar</h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">
             Para calcular el precio exacto de tu servicio, es necesario completar la configuración de carga y trazar la ruta en el mapa de Huamanga.
           </p>
@@ -160,11 +202,9 @@ export default function QuoteSummaryStep() {
           <div>
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1">
               <span className="w-2 h-2 rounded-full bg-emerald-600" />
-              <span>Paso 3 de 3 • Release 1 (HU-05)</span>
+              <span>Paso 3 de 3 • Cotización y Confirmación (HU-05 / HU-07)</span>
             </div>
-            <h2 className="text-2xl font-black text-[#0F2449]">
-              Cotización Automática del Flete
-            </h2>
+            <h2 className="text-2xl font-black text-[#0F2449]">Cotización Automática del Flete</h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
               Resumen integral de tu solicitud y presupuesto generado en base al kilometraje real en Huamanga.
             </p>
@@ -191,7 +231,6 @@ export default function QuoteSummaryStep() {
 
         {/* 2. Tarjetas de Resumen: Carga y Ruta */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-6">
-          {/* Columna Izquierda: Modalidad y Carga */}
           <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200/70">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
@@ -234,7 +273,6 @@ export default function QuoteSummaryStep() {
             </div>
           </div>
 
-          {/* Columna Derecha: Origen, Destino y Horario */}
           <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200/70">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
@@ -285,7 +323,7 @@ export default function QuoteSummaryStep() {
         </div>
       </div>
 
-      {/* 3. Tarjeta Principal de Cotización: Algoritmo y Desglose Financiero */}
+      {/* 3. Tarjeta Principal de Cotización */}
       <div className="bg-white rounded-2xl border-2 border-blue-600/30 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
@@ -293,9 +331,7 @@ export default function QuoteSummaryStep() {
               <Receipt className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-black text-[#0F2449]">
-                Desglose Matemático de la Tarifa
-              </h3>
+              <h3 className="text-lg font-black text-[#0F2449]">Desglose Matemático de la Tarifa</h3>
               <p className="text-xs text-slate-500">
                 Cálculo: Tarifa Base + (Km × Costo/Km) + Ayudante
               </p>
@@ -312,7 +348,6 @@ export default function QuoteSummaryStep() {
           </div>
         </div>
 
-        {/* Detalle de partidas */}
         <div className="space-y-3 text-xs sm:text-sm">
           <div className="flex items-center justify-between py-1 text-slate-600">
             <div className="flex items-center gap-2">
@@ -348,90 +383,122 @@ export default function QuoteSummaryStep() {
           </div>
         </div>
 
-        {/* 4. Desglose del Modelo Económico CarGoo (15% Depósito vs 85% Efectivo) */}
+        {/* 4. Distribución del Pago */}
         <div className="pt-4 border-t border-slate-100">
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-3">
             Distribución del Pago Prevista (Modelo Económico CarGoo):
           </span>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* 15% Depósito */}
             <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-blue-900">
-                  15% Depósito en Plataforma
-                </span>
+                <span className="text-xs font-bold text-blue-900">15% Depósito en Plataforma</span>
                 <span className="text-[10px] font-extrabold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
-                  Virtual
+                  Retención Virtual
                 </span>
               </div>
-              <p className="text-2xl font-black text-blue-900">
-                S/ {quote.depositAmount.toFixed(2)}
-              </p>
+              <p className="text-2xl font-black text-blue-900">S/ {quote.depositAmount.toFixed(2)}</p>
               <p className="text-[11px] text-slate-500 leading-snug">
-                Monto previsto para garantía y confirmación del servicio mediante la Billetera CarGoo en el Release 2.
+                Se bloqueará de tu Billetera CarGoo al confirmar para publicar la solicitud a transportistas.
               </p>
             </div>
 
-            {/* 85% Efectivo */}
             <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-900">
-                  85% Saldo al Transportista
-                </span>
+                <span className="text-xs font-bold text-emerald-900">85% Saldo al Transportista</span>
                 <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
                   Efectivo
                 </span>
               </div>
-              <p className="text-2xl font-black text-emerald-900">
-                S/ {quote.cashAmount.toFixed(2)}
-              </p>
+              <p className="text-2xl font-black text-emerald-900">S/ {quote.cashAmount.toFixed(2)}</p>
               <p className="text-[11px] text-slate-500 leading-snug">
-                Monto que el cliente pagará directamente en efectivo al transportista al completar el flete en destino.
+                Monto que pagarás directamente en efectivo al transportista al completar el flete en destino.
               </p>
             </div>
           </div>
+        </div>
 
-          <div className="mt-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 flex items-center justify-between">
-            <span className="font-semibold">Verificación matemática del desglose:</span>
-            <span className="font-mono font-bold text-slate-800">
-              S/ {quote.depositAmount.toFixed(2)} + S/ {quote.cashAmount.toFixed(2)} = S/ {quote.totalPrice.toFixed(2)} (100% exacto)
-            </span>
+        {/* 5. Verificación de Saldo en Billetera (HU-07 E2) */}
+        <div
+          className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            hasEnoughBalance
+              ? "bg-emerald-50/60 border-emerald-200 text-emerald-900"
+              : "bg-amber-50 border-amber-300 text-amber-900"
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <Wallet
+              className={`w-5 h-5 shrink-0 mt-0.5 ${
+                hasEnoughBalance ? "text-emerald-600" : "text-amber-600"
+              }`}
+            />
+            <div className="text-xs">
+              <p className="font-bold">
+                Tu saldo disponible actual: S/ {saldoDisponible.toFixed(2)}
+              </p>
+              {hasEnoughBalance ? (
+                <p className="text-emerald-700 mt-0.5">
+                  Tienes crédito suficiente. Se retendrán <strong>S/ {quote.depositAmount.toFixed(2)}</strong> como garantía.
+                </p>
+              ) : (
+                <p className="text-amber-800 mt-0.5">
+                  Saldo insuficiente para cubrir el 15% (<strong>S/ {quote.depositAmount.toFixed(2)}</strong>). Recarga tu billetera primero para confirmar.
+                </p>
+              )}
+            </div>
           </div>
+
+          {!hasEnoughBalance && (
+            <Link
+              href="/wallet"
+              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 transition"
+            >
+              Recargar Billetera →
+            </Link>
+          )}
         </div>
 
-        {/* 5. Banner de Aviso Académico / Provisorio */}
-        <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
-          <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-          <p className="leading-relaxed">
-            <b className="font-bold text-slate-800">Aviso Académico:</b> Las tarifas mostradas son parámetros provisionales configurados exclusivamente para pruebas de laboratorio del MVP en Huamanga. No representan cotizaciones comerciales vinculantes ni generan transacciones financieras reales en este release.
-          </p>
-        </div>
+        {submitError && (
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
 
-        {/* 6. Barra de Acciones y Cierre de Release 1 */}
+        {/* 6. Barra de Acciones HU-07 */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Flujo de Cotización de Release 1 completado con éxito.</span>
+            <Info className="w-4 h-4 text-blue-600 shrink-0" />
+            <span>Al confirmar, la solicitud aparecerá en tiempo real a los transportistas.</span>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="w-full sm:w-auto px-5 py-3 rounded-xl border border-slate-300 font-bold text-xs text-slate-700 hover:bg-slate-50 transition"
+              disabled={isSubmitting}
+              className="w-full sm:w-auto px-5 py-3 rounded-xl border border-slate-300 font-bold text-xs text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
             >
               ← Modificar Ruta
             </button>
 
             <button
               type="button"
-              disabled
-              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-200 text-slate-400 font-bold text-xs flex items-center justify-center gap-2 cursor-not-allowed"
-              title="Disponible en Release 2: Sistema Económico y Billetera"
+              onClick={handleConfirmarSolicitud}
+              disabled={!hasEnoughBalance || isSubmitting}
+              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm cursor-pointer disabled:cursor-not-allowed"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Solicitar Servicio (Release 2)</span>
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Publicando solicitud...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Confirmar y Publicar (Retener S/ {quote.depositAmount.toFixed(2)})</span>
+                </>
+              )}
             </button>
           </div>
         </div>

@@ -40,15 +40,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: (data.role as UserRole) || "cliente",
           avatarPath,
           avatarUrl: getStoragePublicUrl(AVATAR_BUCKET, avatarPath),
+          saldoDisponible: Number(data.saldo_disponible ?? 0),
+          saldoRetenido: Number(data.saldo_retenido ?? 0),
           createdAt: data.created_at,
         });
       } else {
-        // Fallback a los metadatos de la sesión
         setUser({
           id: userId,
           email: email,
           fullName: metadataName || email.split("@")[0],
           role: (metadataRole as UserRole) || "cliente",
+          saldoDisponible: 0,
+          saldoRetenido: 0,
           createdAt: new Date().toISOString(),
         });
       }
@@ -59,6 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: email,
         fullName: metadataName || email.split("@")[0],
         role: (metadataRole as UserRole) || "cliente",
+        saldoDisponible: 0,
+        saldoRetenido: 0,
         createdAt: new Date().toISOString(),
       });
     }

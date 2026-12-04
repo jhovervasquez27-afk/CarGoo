@@ -9,6 +9,8 @@ export interface UserProfile {
   role: UserRole;
   avatarPath?: string | null;
   avatarUrl?: string | null;
+  saldoDisponible: number;
+  saldoRetenido: number;
   createdAt: string;
 }
 
