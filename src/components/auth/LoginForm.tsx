@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/context/AuthContext";
 import {
   Eye,
   EyeOff,
@@ -15,6 +17,8 @@ import {
 } from "lucide-react";
 
 export default function LoginForm() {
+  const router = useRouter();
+  const { user, isLoading: authLoading } = useAuth();
   const isConfigured = isSupabaseConfigured();
 
   // Estados del formulario
@@ -27,6 +31,14 @@ export default function LoginForm() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Guard de ruta pública: si ya existe sesión activa, redirigir a su panel principal
+  useEffect(() => {
+    if (!authLoading && user && !isSuccess) {
+      const targetPath = user.role === "transportista" ? "/carrier/vehicle" : "/quote";
+      router.replace(targetPath);
+    }
+  }, [authLoading, user, isSuccess, router]);
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -100,6 +112,16 @@ export default function LoginForm() {
       setIsSubmitting(false);
     }
   };
+
+  if (!authLoading && user && !isSuccess) {
+    return (
+      <div className="w-full max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
+        <div className="inline-block animate-spin rounded-full h-7 w-7 border-4 border-slate-200 border-t-[#0F2449] mb-3" />
+        <p className="text-sm font-bold text-[#0F2449]">Ya tienes una sesión activa</p>
+        <p className="text-xs text-slate-500 mt-1">Redirigiendo a tu panel...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">

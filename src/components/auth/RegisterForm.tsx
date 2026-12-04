@@ -1,9 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/context/AuthContext";
 import { UserRole } from "@/types/auth";
+import {
+  IMAGE_ACCEPT_ATTRIBUTE,
+  formatFileSize,
+  validatePhotoFileClient,
+} from "@/lib/photos/validation";
+import { uploadFormDataWithProgress } from "@/lib/photos/uploadClient";
 import {
   Package,
   Truck,
@@ -17,9 +25,13 @@ import {
   Phone,
   ArrowRight,
   ShieldAlert,
+  Camera,
+  Trash2,
 } from "lucide-react";
 
 export default function RegisterForm() {
+  const router = useRouter();
+  const { user, isLoading: authLoading, refreshProfile, updateAvatar } = useAuth();
   const isConfigured = isSupabaseConfigured();
 
   // Estados del formulario
@@ -30,12 +42,58 @@ export default function RegisterForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
+  // Fotografía de perfil opcional para transportistas
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewUrl) {
+        URL.revokeObjectURL(avatarPreviewUrl);
+      }
+    };
+  }, [avatarPreviewUrl]);
+
+  const handleAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (avatarInputRef.current) avatarInputRef.current.value = "";
+
+    const check = validatePhotoFileClient(file);
+    if (!check.valid) {
+      setErrors((prev) => ({ ...prev, avatar: check.error }));
+      return;
+    }
+
+    setErrors((prev) => ({ ...prev, avatar: "" }));
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    setAvatarFile(file);
+    setAvatarPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleClearAvatar = () => {
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    setAvatarFile(null);
+    setAvatarPreviewUrl(null);
+    if (avatarInputRef.current) avatarInputRef.current.value = "";
+  };
+
   // Estados de control y feedback
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isConfirmationPending, setIsConfirmationPending] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [photoUploadWarning, setPhotoUploadWarning] = useState<string | null>(null);
+
+  // Guard de ruta pública: si ya existe sesión activa, redirigir a su panel principal
+  useEffect(() => {
+    if (!authLoading && user && !isSuccess) {
+      const targetPath = user.role === "transportista" ? "/carrier/vehicle" : "/quote";
+      router.replace(targetPath);
+    }
+  }, [authLoading, user, isSuccess, router]);
 
   // Validación de campos (Criterio E2)
   const validateForm = (): boolean => {
@@ -125,12 +183,43 @@ export default function RegisterForm() {
         if (!data.session) {
           setIsConfirmationPending(true);
         } else {
+          // Si seleccionó fotografía de perfil como transportista, subirla usando el token recién emitido
+          let uploadFailedMsg: string | null = null;
+          if (role === "transportista" && avatarFile) {
+            try {
+              const photoForm = new FormData();
+              photoForm.append("file", avatarFile);
+              const uploadRes = await uploadFormDataWithProgress<{
+                avatarPath: string | null;
+                avatarUrl: string | null;
+              }>(
+                "/api/photos/carrier",
+                "POST",
+                photoForm,
+                undefined,
+                {
+                  Authorization: `Bearer ${data.session.access_token}`,
+                }
+              );
+              updateAvatar(uploadRes.avatarPath, uploadRes.avatarUrl);
+              await refreshProfile();
+            } catch (uploadErr: unknown) {
+              uploadFailedMsg =
+                uploadErr instanceof Error
+                  ? uploadErr.message
+                  : "No se pudo guardar la fotografía de perfil durante el registro.";
+              setPhotoUploadWarning(
+                `Tu cuenta fue creada, pero no se pudo subir la fotografía (${uploadFailedMsg}). Podrás subirla desde tu perfil.`
+              );
+            }
+          }
+
           setIsSuccess(true);
           // Redirigir según el rol especificado con recarga para sincronizar cookies en proxy.ts
           const targetPath = role === "cliente" ? "/quote" : "/carrier/vehicle";
           setTimeout(() => {
             window.location.assign(targetPath);
-          }, 300);
+          }, uploadFailedMsg ? 2200 : 300);
         }
       }
     } catch (err: unknown) {
@@ -141,6 +230,16 @@ export default function RegisterForm() {
       setIsSubmitting(false);
     }
   };
+
+  if (!authLoading && user && !isSuccess) {
+    return (
+      <div className="w-full max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
+        <div className="inline-block animate-spin rounded-full h-7 w-7 border-4 border-slate-200 border-t-[#0F2449] mb-3" />
+        <p className="text-sm font-bold text-[#0F2449]">Ya tienes una sesión activa</p>
+        <p className="text-xs text-slate-500 mt-1">Redirigiendo a tu panel...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
@@ -183,6 +282,13 @@ export default function RegisterForm() {
               Redirigiendo a tu panel como {role === "cliente" ? "Cliente" : "Transportista"}...
             </p>
           </div>
+        </div>
+      )}
+
+      {photoUploadWarning && (
+        <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <p className="leading-relaxed font-medium">{photoUploadWarning}</p>
         </div>
       )}
 
@@ -404,6 +510,81 @@ export default function RegisterForm() {
             </p>
           )}
         </div>
+
+        {/* Fotografía de perfil opcional para Transportista */}
+        {role === "transportista" && (
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Fotografía de perfil (Opcional)
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  JPG, JPEG, PNG o WEBP • Máximo 5 MB
+                </p>
+              </div>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept={IMAGE_ACCEPT_ATTRIBUTE}
+                onChange={handleAvatarSelect}
+                disabled={isSubmitting}
+                className="hidden"
+              />
+            </div>
+
+            <div className="flex items-center gap-4">
+              {avatarPreviewUrl ? (
+                <img
+                  src={avatarPreviewUrl}
+                  alt="Vista previa de perfil"
+                  className="w-16 h-16 rounded-xl object-cover border border-slate-300 bg-white shrink-0"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-xl bg-orange-100 text-orange-600 border border-orange-200 flex items-center justify-center shrink-0">
+                  <User className="w-7 h-7" />
+                </div>
+              )}
+
+              <div className="flex-1 min-w-0 space-y-2">
+                {avatarFile && (
+                  <p className="text-xs font-semibold text-slate-700 truncate">
+                    {avatarFile.name} ({formatFileSize(avatarFile.size)})
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={isSubmitting}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F2449] hover:bg-[#1E3A8A] text-white text-xs font-bold transition disabled:opacity-50"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>{avatarFile ? "Cambiar fotografía" : "Subir fotografía"}</span>
+                  </button>
+                  {avatarFile && (
+                    <button
+                      type="button"
+                      onClick={handleClearAvatar}
+                      disabled={isSubmitting}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold transition disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Quitar</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {errors.avatar && (
+              <p className="text-xs text-red-600 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{errors.avatar}</span>
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Botón de Registro */}
         <button

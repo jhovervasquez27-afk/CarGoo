@@ -4,8 +4,12 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase/client";
-import { VehicleCategory, MVP_VEHICLE_CATEGORIES } from "@/types/vehicle";
+import { VehicleCategory, MVP_VEHICLE_CATEGORIES, VehiclePhoto } from "@/types/vehicle";
 import { VEHICLE_CONFIGS } from "@/lib/constants/vehicles";
+import { VEHICLE_PHOTOS_BUCKET, getStoragePublicUrl } from "@/lib/photos/validation";
+import { uploadFormDataWithProgress } from "@/lib/photos/uploadClient";
+import CarrierAvatarManager from "@/components/photos/CarrierAvatarManager";
+import VehiclePhotoGallery from "@/components/photos/VehiclePhotoGallery";
 import {
   Truck,
   ShieldCheck,
@@ -15,7 +19,6 @@ import {
   Tag,
   Scale,
   Car,
-  User,
   ArrowRight,
   Info,
   Edit3,
@@ -23,7 +26,7 @@ import {
 
 export default function CarrierVehicleForm() {
   const router = useRouter();
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, refreshProfile, updateAvatar } = useAuth();
 
   // Estados del formulario de HU-02
   const [licencia, setLicencia] = useState("");
@@ -54,6 +57,8 @@ export default function CarrierVehicleForm() {
     } | null;
   } | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const [vehiclePhotos, setVehiclePhotos] = useState<VehiclePhoto[]>([]);
+  const [pendingInitialVehicleFiles, setPendingInitialVehicleFiles] = useState<File[]>([]);
 
   // Auto-ajustar capacidad sugerida al cambiar de categoría
   const handleCategoryChange = (cat: VehicleCategory) => {
@@ -110,6 +115,33 @@ export default function CarrierVehicleForm() {
             setMarca(vehicleData.marca);
             setModelo(vehicleData.modelo);
             setCapacidadKg(vehicleData.capacidad_kg);
+
+            // Cargar galería de fotografías del vehículo
+            const { data: photoRows } = await supabase
+              .from("vehiculo_fotos")
+              .select("*")
+              .eq("vehiculo_id", vehicleData.id)
+              .eq("transportista_id", user.id)
+              .order("sort_order", { ascending: true })
+              .order("created_at", { ascending: true });
+
+            if (photoRows) {
+              setVehiclePhotos(
+                photoRows.map((row) => ({
+                  id: row.id,
+                  vehiculoId: row.vehiculo_id,
+                  transportistaId: row.transportista_id,
+                  storagePath: row.storage_path,
+                  url: getStoragePublicUrl(VEHICLE_PHOTOS_BUCKET, row.storage_path) || "",
+                  fileName: row.file_name,
+                  mimeType: row.mime_type,
+                  fileSize: row.file_size,
+                  sortOrder: row.sort_order,
+                  createdAt: row.created_at,
+                  updatedAt: row.updated_at,
+                }))
+              );
+            }
           }
         }
       } catch (err) {
@@ -229,6 +261,36 @@ export default function CarrierVehicleForm() {
         return;
       }
 
+      // Subir fotografías iniciales si el usuario las seleccionó durante el registro
+      if (!existingRecord?.vehiculo && pendingInitialVehicleFiles.length > 0) {
+        const uploaded: VehiclePhoto[] = [];
+        const failedFiles: File[] = [];
+        for (const file of pendingInitialVehicleFiles) {
+          try {
+            const fd = new FormData();
+            fd.append("vehiculoId", savedVehicle.id);
+            fd.append("file", file);
+            const res = await uploadFormDataWithProgress<{ photo: VehiclePhoto }>(
+              "/api/photos/vehicle",
+              "POST",
+              fd
+            );
+            uploaded.push(res.photo);
+          } catch {
+            failedFiles.push(file);
+          }
+        }
+        if (uploaded.length > 0) {
+          setVehiclePhotos((prev) => [...prev, ...uploaded]);
+        }
+        setPendingInitialVehicleFiles(failedFiles);
+        if (failedFiles.length > 0) {
+          setServerError(
+            `El vehículo se registró correctamente, pero ${failedFiles.length} fotografía(s) no se pudieron subir. Puedes agregarlas nuevamente en la galería inferior.`
+          );
+        }
+      }
+
       // Éxito: Actualizar estado local
       setSuccessMessage("¡Vehículo asociado exitosamente! Tu cuenta quedó habilitada para recibir fletes.");
       setExistingRecord({
@@ -264,24 +326,19 @@ export default function CarrierVehicleForm() {
 
   return (
     <div className="w-full max-w-3xl mx-auto space-y-6">
-      {/* 1. Tarjeta informativa del transportista autenticado */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+      {/* 1. Tarjeta informativa y fotografía de perfil del transportista */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
-              <User className="w-6 h-6" />
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-black text-[#0F2449]">
+                {user?.fullName || "Transportista"}
+              </h1>
+              <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                Transportista
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-black text-[#0F2449]">
-                  {user?.fullName || "Transportista"}
-                </h1>
-                <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
-                  Transportista
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">{user?.email}</p>
-            </div>
+            <p className="text-xs text-slate-500 mt-0.5">{user?.email}</p>
           </div>
 
           <div className="text-left sm:text-right">
@@ -294,8 +351,18 @@ export default function CarrierVehicleForm() {
           </div>
         </div>
 
+        {/* Gestor de fotografía de perfil del transportista */}
+        <CarrierAvatarManager
+          fullName={user?.fullName || "Transportista"}
+          avatarUrl={user?.avatarUrl}
+          onAvatarUpdated={async (newUrl, newPath) => {
+            updateAvatar(newPath ?? null, newUrl);
+            await refreshProfile();
+          }}
+        />
+
         {/* Aviso de verificación del MVP */}
-        <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
+        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
           <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             Los datos vehiculares se registran para habilitar operativamente tu cuenta en el MVP local de CarGoo.
@@ -598,6 +665,21 @@ export default function CarrierVehicleForm() {
               </div>
             </div>
 
+            {/* Galería inicial opcional si aún no se registra el vehículo */}
+            {!existingRecord?.vehiculo && (
+              <VehiclePhotoGallery
+                vehicleLabel={
+                  marca || modelo || placa
+                    ? `${marca || "Vehículo"} ${modelo} ${placa ? `• Placa ${placa.toUpperCase()}` : ""}`.trim()
+                    : "Nuevo vehículo por registrar"
+                }
+                photos={[]}
+                onPhotosChange={() => {}}
+                pendingInitialFiles={pendingInitialVehicleFiles}
+                onPendingInitialFilesChange={setPendingInitialVehicleFiles}
+              />
+            )}
+
             {/* Botones de acción */}
             <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-4 border-t border-slate-100">
               {isEditing && (
@@ -631,6 +713,16 @@ export default function CarrierVehicleForm() {
             </div>
           </form>
         </div>
+      )}
+
+      {/* 4. Galería de fotografías del vehículo registrado */}
+      {existingRecord?.vehiculo && (
+        <VehiclePhotoGallery
+          vehiculoId={existingRecord.vehiculo.id}
+          vehicleLabel={`${existingRecord.vehiculo.marca} ${existingRecord.vehiculo.modelo} • Placa ${existingRecord.vehiculo.placa}`}
+          photos={vehiclePhotos}
+          onPhotosChange={setVehiclePhotos}
+        />
       )}
     </div>
   );

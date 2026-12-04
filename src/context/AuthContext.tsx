@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { UserProfile, UserRole } from "@/types/auth";
+import { AVATAR_BUCKET, getStoragePublicUrl } from "@/lib/photos/validation";
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -10,6 +11,7 @@ interface AuthContextType {
   isConfigured: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  updateAvatar: (avatarPath: string | null, avatarUrl: string | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -29,21 +31,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .single();
 
       if (data && !error) {
+        const avatarPath = (data.avatar_path as string | null) || null;
         setUser({
           id: data.id,
           email: data.email,
           fullName: data.full_name,
           phone: data.phone || undefined,
           role: (data.role as UserRole) || "cliente",
+          avatarPath,
+          avatarUrl: getStoragePublicUrl(AVATAR_BUCKET, avatarPath),
+          saldoDisponible: Number(data.saldo_disponible ?? 0),
+          saldoRetenido: Number(data.saldo_retenido ?? 0),
           createdAt: data.created_at,
         });
       } else {
-        // Fallback a los metadatos de la sesión
         setUser({
           id: userId,
           email: email,
           fullName: metadataName || email.split("@")[0],
           role: (metadataRole as UserRole) || "cliente",
+          saldoDisponible: 0,
+          saldoRetenido: 0,
           createdAt: new Date().toISOString(),
         });
       }
@@ -54,6 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: email,
         fullName: metadataName || email.split("@")[0],
         role: (metadataRole as UserRole) || "cliente",
+        saldoDisponible: 0,
+        saldoRetenido: 0,
         createdAt: new Date().toISOString(),
       });
     }
@@ -118,8 +128,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const updateAvatar = (avatarPath: string | null, avatarUrl: string | null) => {
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            avatarPath,
+            avatarUrl,
+          }
+        : prev
+    );
+  };
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, isConfigured, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, isLoading, isConfigured, signOut, refreshProfile, updateAvatar }}>
       {children}
     </AuthContext.Provider>
   );
