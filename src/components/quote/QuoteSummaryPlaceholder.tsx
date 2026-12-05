@@ -1,6 +1,6 @@
 "use client";
 
-// HU-05: Componente base para Cotización Automática
+// Componente base para cotización automática
 export default function QuoteSummaryPlaceholder() {
   return (
     <div className="rounded-xl border border-zinc-200 p-6 bg-white shadow-sm w-full">
@@ -10,7 +10,7 @@ export default function QuoteSummaryPlaceholder() {
       </p>
 
       <div className="bg-zinc-50 border border-dashed border-zinc-300 rounded-lg p-4 text-center text-xs text-zinc-500">
-        [HU-05: Algoritmo de cotización y desglose - Pendiente de implementación]
+        La cotización se calculará automáticamente.
       </div>
     </div>
   );

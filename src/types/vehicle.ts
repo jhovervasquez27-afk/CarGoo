@@ -1,8 +1,8 @@
-// HU-02: Tipos para Perfil del Transportista y Vehículo
+// Tipos para perfil del transportista y vehículo
 
 export type VehicleCategory = "moto" | "auto" | "camioneta" | "camion_pequeno" | "camion_grande";
 
-// Modalidades oficiales contempladas y priorizadas en el Release 1 / MVP (Wireframe Pantalla 2 y HU-02 E1)
+// Modalidades oficiales contempladas para el servicio
 export const MVP_VEHICLE_CATEGORIES: VehicleCategory[] = ["moto", "auto", "camioneta"];
 
 export interface CarrierProfile {

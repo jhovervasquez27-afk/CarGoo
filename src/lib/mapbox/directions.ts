@@ -1,4 +1,4 @@
-// HU-04: Helper para Mapbox Directions API y Geocoding
+// Helper para Mapbox Directions API y Geocoding
 export interface DirectionsResult {
   distanceKm: number;
   durationMinutes: number;
@@ -8,7 +8,7 @@ export interface DirectionsResult {
 /**
  * Obtiene la ruta y distancia entre origen y destino mediante Mapbox Directions API.
  * Respeta el orden exigido por Mapbox: [longitud, latitud].
- * Perfil: mapbox/driving para las modalidades de transporte del MVP.
+ * Perfil: mapbox/driving para las modalidades de transporte.
  */
 export async function getDirectionsRoute(
   origin: { longitude: number; latitude: number },

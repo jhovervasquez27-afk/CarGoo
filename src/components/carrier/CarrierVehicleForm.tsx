@@ -26,7 +26,7 @@ import {
 export default function CarrierVehicleForm() {
   const { user, isLoading: authLoading, refreshProfile, updateAvatar } = useAuth();
 
-  // Estados del formulario de HU-02
+  // Estados del formulario de vehículo
   const [licencia, setLicencia] = useState("");
   const [categoria, setCategoria] = useState<VehicleCategory>("camioneta");
   const [placa, setPlaca] = useState("");

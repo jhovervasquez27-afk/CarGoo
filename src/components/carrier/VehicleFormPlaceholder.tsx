@@ -1,6 +1,6 @@
 "use client";
 
-// HU-02: Componente base para Perfil y Datos del Vehículo
+// Componente base para perfil y datos del vehículo
 export default function VehicleFormPlaceholder() {
   return (
     <div className="rounded-xl border border-zinc-200 p-6 bg-white shadow-sm max-w-lg w-full">
@@ -10,7 +10,7 @@ export default function VehicleFormPlaceholder() {
       </p>
 
       <div className="bg-zinc-50 border border-dashed border-zinc-300 rounded-lg p-4 text-center text-xs text-zinc-500">
-        [HU-02: Formulario de Transportista y Vehículo - Pendiente de implementación]
+        Completa los datos de tu vehículo para continuar.
       </div>
     </div>
   );

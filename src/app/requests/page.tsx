@@ -6,7 +6,15 @@ import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase/client";
 import { VEHICLE_CONFIGS } from "@/lib/constants/vehicles";
 import { VehicleCategory } from "@/types/vehicle";
+import {
+  ServiceFeedback,
+  ServiceLifecycleFields,
+  ServiceRating,
+  ServiceStatus,
+} from "@/types/service";
 import RoleProfileBar from "@/components/ui/RoleProfileBar";
+import ClientServiceActions from "@/components/services/ClientServiceActions";
+import ServiceStatusBadge from "@/components/services/ServiceStatusBadge";
 import {
   Clock,
   CheckCircle2,
@@ -17,9 +25,11 @@ import {
   ShieldCheck,
   Calculator,
   UserCog,
+  AlertCircle,
+  X,
 } from "lucide-react";
 
-interface SolicitudCliente {
+interface SolicitudCliente extends ServiceLifecycleFields {
   id: string;
   categoria_vehiculo: VehicleCategory;
   descripcion_carga: string;
@@ -31,13 +41,31 @@ interface SolicitudCliente {
   hora_salida: string;
   precio_total: number;
   deposito_cliente: number;
-  estado: "Pendiente" | "Asignado" | "Completado" | "Cancelado";
+  garantia_transportista: number;
+  estado: ServiceStatus;
   created_at: string;
+}
+
+function money(value: number) {
+  return `S/ ${Number(value || 0).toFixed(2)}`;
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("es-PE", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export default function ClientRequestsPage() {
   const { user, isLoading: authLoading } = useAuth();
   const [solicitudes, setSolicitudes] = useState<SolicitudCliente[]>([]);
+  const [ratings, setRatings] = useState<Record<string, ServiceRating>>({});
+  const [feedback, setFeedback] = useState<ServiceFeedback | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchSolicitudes = useCallback(async () => {
@@ -54,44 +82,67 @@ export default function ClientRequestsPage() {
     setLoading(false);
   }, [user]);
 
-  useEffect(() => {
-    if (!authLoading && user) {
-      let active = true;
-      supabase
-        .from("solicitudes")
-        .select("*")
-        .eq("cliente_id", user.id)
-        .order("created_at", { ascending: false })
-        .then(({ data, error }) => {
-          if (!active) return;
-          if (!error && data) {
-            setSolicitudes(data as SolicitudCliente[]);
-          }
-          setLoading(false);
-        });
+  const fetchRatings = useCallback(async () => {
+    if (!user) return;
+    const { data, error } = await supabase
+      .from("calificaciones")
+      .select("id, solicitud_id, estrellas, comentario, created_at")
+      .eq("cliente_id", user.id);
 
-      const channel = supabase
-        .channel(`cliente-solicitudes-${user.id}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "solicitudes",
-            filter: `cliente_id=eq.${user.id}`,
-          },
-          () => {
-            void fetchSolicitudes();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        active = false;
-        supabase.removeChannel(channel);
-      };
+    if (!error && data) {
+      const map: Record<string, ServiceRating> = {};
+      (data as ServiceRating[]).forEach((rating) => {
+        map[rating.solicitud_id] = rating;
+      });
+      setRatings(map);
     }
-  }, [authLoading, user, fetchSolicitudes]);
+  }, [user]);
+
+  useEffect(() => {
+    if (authLoading) return;
+
+    if (!user) {
+      Promise.resolve().then(() => setLoading(false));
+      return;
+    }
+
+    Promise.resolve().then(() => {
+      void fetchSolicitudes();
+      void fetchRatings();
+    });
+
+    const channel = supabase
+      .channel(`cliente-solicitudes-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "solicitudes",
+          filter: `cliente_id=eq.${user.id}`,
+        },
+        () => {
+          void fetchSolicitudes();
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "calificaciones",
+          filter: `cliente_id=eq.${user.id}`,
+        },
+        () => {
+          void fetchRatings();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [authLoading, user, fetchSolicitudes, fetchRatings]);
 
   if (authLoading || loading) {
     return (
@@ -102,6 +153,10 @@ export default function ClientRequestsPage() {
     );
   }
 
+  const handleChanged = async () => {
+    await Promise.all([fetchSolicitudes(), fetchRatings()]);
+  };
+
   const content = (
     <div className="max-w-[1360px] mx-auto px-5 sm:px-9 py-8 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -110,7 +165,8 @@ export default function ClientRequestsPage() {
             Mis Solicitudes de Traslado
           </h1>
           <p className="text-[14px] text-zinc-500 mt-1">
-            Visualiza el estado de tus solicitudes publicadas y la garantía del 15% retenida.
+            Visualiza el estado de tus solicitudes, cancela con compensación y
+            califica el servicio del transportista.
           </p>
         </div>
 
@@ -122,6 +178,33 @@ export default function ClientRequestsPage() {
           <span>Nuevo Traslado</span>
         </Link>
       </div>
+
+      {feedback && (
+        <div
+          className={`p-4 rounded-2xl border text-[14px] font-semibold flex items-start justify-between gap-3 shadow-sm ${
+            feedback.tipo === "ok"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-red-50 border-red-200 text-red-800"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {feedback.tipo === "ok" ? (
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-5 h-5 shrink-0 text-red-600 mt-0.5" />
+            )}
+            <span>{feedback.texto}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Cerrar mensaje"
+            className="shrink-0 w-7 h-7 rounded-full hover:bg-black/5 flex items-center justify-center transition cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {solicitudes.length === 0 ? (
         <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-zinc-200/80 p-12 text-center space-y-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
@@ -145,6 +228,8 @@ export default function ClientRequestsPage() {
           {solicitudes.map((sol) => {
             const vehiculo = VEHICLE_CONFIGS[sol.categoria_vehiculo] || VEHICLE_CONFIGS.camioneta;
             const efectivoRestante = Number(sol.precio_total) - Number(sol.deposito_cliente);
+            const canceladoEl = formatDate(sol.cancelado_at);
+            const completadoEl = formatDate(sol.completado_at);
 
             return (
               <div
@@ -161,17 +246,14 @@ export default function ClientRequestsPage() {
                     </span>
                   </div>
 
-                  {sol.estado === "Pendiente" ? (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>Pendiente (Buscando conductor)</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{sol.estado}</span>
-                    </span>
-                  )}
+                  <ServiceStatusBadge
+                    estado={sol.estado}
+                    label={
+                      sol.estado === "Pendiente"
+                        ? "Pendiente (Buscando conductor)"
+                        : sol.estado
+                    }
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5 text-xs">
@@ -197,7 +279,7 @@ export default function ClientRequestsPage() {
                     <div className="flex justify-between items-center">
                       <span className="text-zinc-500 font-semibold">Total del Traslado:</span>
                       <span className="text-lg font-bold text-[#171717]">
-                        S/ {Number(sol.precio_total).toFixed(2)}
+                        {money(sol.precio_total)}
                       </span>
                     </div>
                     <div className="flex justify-between items-center text-amber-700">
@@ -205,13 +287,109 @@ export default function ClientRequestsPage() {
                         <ShieldCheck className="w-3.5 h-3.5" />
                         Garantía retenida (15%):
                       </span>
-                      <span className="font-bold">S/ {Number(sol.deposito_cliente).toFixed(2)}</span>
+                      <span className="font-bold">{money(sol.deposito_cliente)}</span>
                     </div>
                     <div className="flex justify-between items-center text-emerald-700">
                       <span>Pago directo al conductor (85%):</span>
-                      <span className="font-bold">S/ {efectivoRestante.toFixed(2)}</span>
+                      <span className="font-bold">{money(efectivoRestante)}</span>
                     </div>
                   </div>
+                </div>
+
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-4 border-t border-zinc-100">
+                  <div className="text-[12px] text-zinc-500 space-y-1">
+                    {sol.estado === "Completado" && (
+                      <p className="flex items-center gap-1.5 text-emerald-700 font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Servicio completado
+                        {completadoEl ? ` el ${completadoEl}` : ""} · Depósito liquidado
+                        al transportista
+                      </p>
+                    )}
+
+                    {sol.estado === "Cancelado" && (
+                      <>
+                        <p className="flex items-center gap-1.5 text-zinc-600 font-semibold">
+                          <X className="w-3.5 h-3.5" />
+                          Servicio cancelado
+                          {canceladoEl ? ` el ${canceladoEl}` : ""}
+                        </p>
+                        {sol.motivo_cancelacion && (
+                          <p>
+                            <strong className="text-zinc-700">Motivo:</strong>{" "}
+                            {sol.motivo_cancelacion}
+                          </p>
+                        )}
+                        {sol.cancelado_por === user?.id ? (
+                          Number(sol.compensacion) > 0 ? (
+                            <>
+                              <p className="text-red-700 font-semibold">
+                                Penalidad aplicada (100% del adelanto):{" "}
+                                {money(Number(sol.deposito_cliente))}
+                              </p>
+                              <p className="text-amber-700 font-semibold">
+                                Compensación al transportista:{" "}
+                                {money(Number(sol.compensacion))}
+                              </p>
+                              {Number(sol.deposito_cliente) -
+                                Number(sol.compensacion) >
+                                0 && (
+                                <p>
+                                  Retención de plataforma:{" "}
+                                  {money(
+                                    Number(sol.deposito_cliente) -
+                                      Number(sol.compensacion)
+                                  )}
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <p className="text-emerald-700 font-semibold">
+                              Adelanto devuelto:{" "}
+                              {money(Number(sol.deposito_cliente))}
+                            </p>
+                          )
+                        ) : (
+                          Number(sol.compensacion) > 0 && (
+                            <p className="text-emerald-700 font-semibold">
+                              Compensación recibida:{" "}
+                              {money(Number(sol.compensacion))}
+                            </p>
+                          )
+                        )}
+                      </>
+                    )}
+
+                    {sol.estado === "EnCurso" && (
+                      <p className="flex items-center gap-1.5 text-blue-700 font-semibold">
+                        <Clock className="w-3.5 h-3.5" />
+                        El transportista está realizando el traslado
+                      </p>
+                    )}
+
+                    {sol.estado === "Asignado" && (
+                      <p className="flex items-center gap-1.5 text-emerald-700 font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Transportista asignado · A la espera del inicio del
+                        servicio
+                      </p>
+                    )}
+
+                    {sol.estado === "Pendiente" && (
+                      <p className="flex items-center gap-1.5 text-amber-700 font-semibold">
+                        <Clock className="w-3.5 h-3.5" />
+                        Buscando un transportista compatible
+                      </p>
+                    )}
+                  </div>
+
+                  <ClientServiceActions
+                    solicitud={sol}
+                    rating={ratings[sol.id]}
+                    onChanged={handleChanged}
+                    onFeedback={setFeedback}
+                    className="lg:justify-end"
+                  />
                 </div>
               </div>
             );

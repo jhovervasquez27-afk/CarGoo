@@ -1,6 +1,6 @@
 "use client";
 
-// HU-03: Componente base para Configuración de Carga
+// Componente base para configuración de carga
 export default function CargoFormPlaceholder() {
   return (
     <div className="rounded-xl border border-zinc-200 p-6 bg-white shadow-sm w-full">
@@ -10,7 +10,7 @@ export default function CargoFormPlaceholder() {
       </p>
 
       <div className="bg-zinc-50 border border-dashed border-zinc-300 rounded-lg p-4 text-center text-xs text-zinc-500">
-        [HU-03: Selección de vehículo y carga - Pendiente de implementación]
+        Configura tu carga para continuar.
       </div>
     </div>
   );

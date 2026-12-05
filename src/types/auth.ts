@@ -1,4 +1,4 @@
-// HU-01: Tipos para Acceso y Registro Web
+// Tipos para acceso y registro web
 export type UserRole = "cliente" | "transportista";
 
 export interface UserProfile {
