@@ -1,4 +1,4 @@
-// HU-03: Tipos para Configuración de Carga
+// Tipos para configuración de carga
 import { VehicleCategory } from "./vehicle";
 
 export type LoadType = "muebles" | "electrodomesticos" | "cajas" | "materiales" | "mudanza_completa" | "otro";

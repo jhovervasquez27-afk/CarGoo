@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, MapPin, Sparkles, Truck } from "lucide-react";
+import { ArrowRight, MapPin, Truck } from "lucide-react";
 import HomeHeroActions from "@/components/ui/HomeHeroActions";
 import RevealOnScroll from "@/components/ui/RevealOnScroll";
 

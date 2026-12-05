@@ -6,8 +6,16 @@ import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase/client";
 import { VEHICLE_CONFIGS } from "@/lib/constants/vehicles";
 import { VehicleCategory } from "@/types/vehicle";
+import {
+  ServiceLifecycleFields,
+  ServiceRating,
+  ServiceStatus,
+} from "@/types/service";
 import RoleProfileBar from "@/components/ui/RoleProfileBar";
 import ProfileEditorForm from "@/components/profile/ProfileEditorForm";
+import CarrierServiceActions from "@/components/services/CarrierServiceActions";
+import ServiceStatusBadge from "@/components/services/ServiceStatusBadge";
+import StarRating from "@/components/services/StarRating";
 import {
   Truck,
   MapPin,
@@ -22,9 +30,11 @@ import {
   UserCog,
   Wallet,
   TrendingUp,
+  Star,
+  Receipt,
 } from "lucide-react";
 
-interface SolicitudPanel {
+interface SolicitudPanel extends ServiceLifecycleFields {
   id: string;
   cliente_id: string;
   transportista_id: string | null;
@@ -39,7 +49,7 @@ interface SolicitudPanel {
   precio_total: number;
   deposito_cliente: number;
   garantia_transportista: number;
-  estado: "Pendiente" | "Asignado" | "Completado" | "Cancelado";
+  estado: ServiceStatus;
   created_at: string;
   cliente?: {
     full_name: string;
@@ -56,10 +66,26 @@ interface CarrierVehicleProfile {
   capacidad_kg: number;
 }
 
+function money(value: number) {
+  return `S/ ${Number(value || 0).toFixed(2)}`;
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("es-PE", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default function CarrierRequestsPage() {
   const { user, isLoading: authLoading, refreshProfile } = useAuth();
   const [solicitudes, setSolicitudes] = useState<SolicitudPanel[]>([]);
   const [carrierVehicles, setCarrierVehicles] = useState<CarrierVehicleProfile[]>([]);
+  const [ratings, setRatings] = useState<ServiceRating[]>([]);
   const [activeTab, setActiveTab] = useState<"requests" | "profile">("requests");
   const [loading, setLoading] = useState(true);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
@@ -68,7 +94,11 @@ export default function CarrierRequestsPage() {
   const fetchSolicitudesYVehiculo = useCallback(async () => {
     if (!user) return;
 
-    const [{ data: vehicleRows }, { data: solData, error: solError }] = await Promise.all([
+    const [
+      { data: vehicleRows },
+      { data: solData, error: solError },
+      { data: ratingRows },
+    ] = await Promise.all([
       supabase
         .from("vehiculos")
         .select("categoria, placa, marca, modelo, capacidad_kg")
@@ -85,11 +115,22 @@ export default function CarrierRequestsPage() {
           )
         `
         )
-        .in("estado", ["Pendiente", "Asignado"])
+        .in("estado", [
+          "Pendiente",
+          "Asignado",
+          "EnCurso",
+          "Completado",
+          "Cancelado",
+        ])
         .order("created_at", { ascending: false }),
+      supabase
+        .from("calificaciones")
+        .select("id, solicitud_id, estrellas, comentario, created_at")
+        .eq("transportista_id", user.id),
     ]);
 
     setCarrierVehicles((vehicleRows as CarrierVehicleProfile[]) || []);
+    setRatings((ratingRows as ServiceRating[]) || []);
 
     if (solError) {
       setFeedback({ tipo: "error", texto: `Error al cargar cotizaciones: ${solError.message}` });
@@ -114,6 +155,17 @@ export default function CarrierRequestsPage() {
             event: "*",
             schema: "public",
             table: "solicitudes",
+          },
+          () => {
+            void fetchSolicitudesYVehiculo();
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "calificaciones",
           },
           () => {
             void fetchSolicitudesYVehiculo();
@@ -206,8 +258,30 @@ export default function CarrierRequestsPage() {
     : [];
 
   const misAsignados = solicitudes.filter(
-    (s) => s.estado === "Asignado" && s.transportista_id === user.id
+    (s) =>
+      (s.estado === "Asignado" || s.estado === "EnCurso") &&
+      s.transportista_id === user.id
   );
+
+  const historial = solicitudes.filter(
+    (s) =>
+      (s.estado === "Completado" || s.estado === "Cancelado") &&
+      s.transportista_id === user.id
+  );
+
+  const ratingsBySolicitud = ratings.reduce<Record<string, ServiceRating>>(
+    (acc, rating) => {
+      acc[rating.solicitud_id] = rating;
+      return acc;
+    },
+    {}
+  );
+
+  const promedioCalificacion =
+    ratings.length > 0
+      ? ratings.reduce((sum, rating) => sum + Number(rating.estrellas), 0) /
+        ratings.length
+      : null;
 
   const categoriesLabel = carrierVehicles
     .map((v) => VEHICLE_CONFIGS[v.categoria]?.name || v.categoria)
@@ -263,6 +337,17 @@ export default function CarrierRequestsPage() {
                 ? `Mostrando cotizaciones compatibles con tus unidades: ${categoriesLabel}.`
                 : "Registra tu vehículo propio para comenzar a recibir cotizaciones compatibles."}
             </p>
+
+            {activeTab !== "profile" && promedioCalificacion !== null && (
+              <div className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-[13px] font-bold text-amber-800">
+                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                <span>{promedioCalificacion.toFixed(1)} / 5</span>
+                <span className="font-medium text-amber-700/80">
+                  · {ratings.length}{" "}
+                  {ratings.length === 1 ? "calificación" : "calificaciones"}
+                </span>
+              </div>
+            )}
           </div>
 
           <Link
@@ -389,7 +474,7 @@ export default function CarrierRequestsPage() {
                 <div className="mt-5 flex items-end justify-between gap-3">
                   <div>
                     <p className="text-[13px] text-zinc-500 font-medium">
-                      Traslados asignados
+                      Traslados activos
                     </p>
                     <p className="text-[28px] font-bold text-zinc-900 tracking-tight mt-0.5">
                       {misAsignados.length}
@@ -460,11 +545,11 @@ export default function CarrierRequestsPage() {
               </div>
             )}
 
-            {/* Mis Servicios Asignados */}
+            {/* Mis Servicios Activos */}
             {misAsignados.length > 0 && (
               <div className="space-y-5">
                 <h2 className="text-[20px] font-bold text-zinc-900">
-                  Mis traslados asignados ({misAsignados.length})
+                  Mis traslados activos ({misAsignados.length})
                 </h2>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -475,12 +560,19 @@ export default function CarrierRequestsPage() {
                     return (
                       <div
                         key={sol.id}
-                        className="bg-white/95 backdrop-blur-md rounded-3xl border border-emerald-200/70 shadow-[0_8px_30px_rgb(0,0,0,0.05)] p-6 sm:p-7 space-y-5"
+                        className={`bg-white/95 backdrop-blur-md rounded-3xl border shadow-[0_8px_30px_rgb(0,0,0,0.05)] p-6 sm:p-7 space-y-5 ${
+                          sol.estado === "EnCurso"
+                            ? "border-blue-200/80"
+                            : "border-emerald-200/70"
+                        }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
-                            Asignado · Garantía S/ {Number(sol.garantia_transportista).toFixed(2)}
-                          </span>
+                          <ServiceStatusBadge
+                            estado={sol.estado}
+                            label={`${sol.estado} · Garantía ${money(
+                              Number(sol.garantia_transportista)
+                            )}`}
+                          />
                           <span className="text-xs font-semibold text-zinc-500">
                             {sol.fecha_servicio} · {sol.hora_salida.slice(0, 5)}
                           </span>
@@ -506,7 +598,7 @@ export default function CarrierRequestsPage() {
                               Cobro efectivo (85%)
                             </span>
                             <span className="text-[24px] font-bold text-amber-400">
-                              S/ {efectivoACobrar.toFixed(2)}
+                              {money(efectivoACobrar)}
                             </span>
                           </div>
                         </div>
@@ -526,10 +618,28 @@ export default function CarrierRequestsPage() {
                           <p>
                             <strong className="text-zinc-900">Distancia:</strong>{" "}
                             {sol.distancia_km} km ·{" "}
-                            <strong className="text-zinc-900">Total:</strong> S/{" "}
-                            {Number(sol.precio_total).toFixed(2)}
+                            <strong className="text-zinc-900">Total:</strong>{" "}
+                            {money(Number(sol.precio_total))}
                           </p>
                         </div>
+
+                        {sol.estado === "EnCurso" && (
+                          <div className="flex items-start gap-2 p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-[13px] text-blue-800">
+                            <Receipt className="w-4 h-4 shrink-0 mt-0.5" />
+                            <span>
+                              Servicio en curso. Al entregar la carga y cobrar el
+                              85% en efectivo, declara el servicio como completado
+                              para recibir el depósito y liberar tu garantía.
+                            </span>
+                          </div>
+                        )}
+
+                        <CarrierServiceActions
+                          solicitud={sol}
+                          onChanged={fetchSolicitudesYVehiculo}
+                          onFeedback={setFeedback}
+                          className="pt-4 border-t border-zinc-100"
+                        />
                       </div>
                     );
                   })}
@@ -667,6 +777,163 @@ export default function CarrierRequestsPage() {
                     })}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Historial de servicios finalizados / cancelados */}
+            {historial.length > 0 && (
+              <div className="space-y-5">
+                <h2 className="text-[20px] font-bold text-zinc-900">
+                  Historial de servicios ({historial.length})
+                </h2>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {historial.map((sol) => {
+                    const rating = ratingsBySolicitud[sol.id];
+                    const completadoEl = formatDate(sol.completado_at);
+                    const canceladoEl = formatDate(sol.cancelado_at);
+                    const canceladoPorMi = sol.cancelado_por === user.id;
+
+                    return (
+                      <div
+                        key={sol.id}
+                        className="bg-white/90 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 sm:p-6 space-y-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <ServiceStatusBadge estado={sol.estado} />
+                          <span className="text-xs font-semibold text-zinc-500">
+                            {sol.fecha_servicio} · {sol.hora_salida.slice(0, 5)}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1 text-[14px] text-zinc-600">
+                          <p className="flex items-start gap-2">
+                            <MapPin className="w-4 h-4 text-zinc-900 shrink-0 mt-0.5" />
+                            <span>
+                              {sol.origen_texto} → {sol.destino_texto}
+                            </span>
+                          </p>
+                          <p>
+                            <strong className="text-zinc-900">Carga:</strong>{" "}
+                            &ldquo;{sol.descripcion_carga}&rdquo; ·{" "}
+                            {sol.distancia_km} km
+                          </p>
+                        </div>
+
+                        {sol.estado === "Completado" ? (
+                          <div className="grid grid-cols-2 gap-3 text-center">
+                            <div className="bg-emerald-50 rounded-2xl p-3">
+                              <span className="text-[11px] font-semibold text-emerald-700 block">
+                                Pago recibido
+                              </span>
+                              <span className="text-[15px] font-bold text-emerald-800">
+                                {money(Number(sol.pago_transportista || 0))}
+                              </span>
+                            </div>
+                            <div className="bg-amber-50 rounded-2xl p-3">
+                              <span className="text-[11px] font-semibold text-amber-700 block">
+                                Comisión plataforma
+                              </span>
+                              <span className="text-[15px] font-bold text-amber-800">
+                                {money(Number(sol.comision_plataforma || 0))}
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-3 text-center">
+                            <div className="bg-zinc-100 rounded-2xl p-3">
+                              <span className="text-[11px] font-semibold text-zinc-500 block">
+                                Cancelado por
+                              </span>
+                              <span className="text-[14px] font-bold text-zinc-800">
+                                {canceladoPorMi ? "Ti" : "El cliente"}
+                              </span>
+                            </div>
+                            <div
+                              className={`rounded-2xl p-3 ${
+                                canceladoPorMi
+                                  ? "bg-red-50"
+                                  : "bg-emerald-50"
+                              }`}
+                            >
+                              <span
+                                className={`text-[11px] font-semibold block ${
+                                  canceladoPorMi
+                                    ? "text-red-700"
+                                    : "text-emerald-700"
+                                }`}
+                              >
+                                {canceladoPorMi
+                                  ? "Penalidad aplicada (100%)"
+                                  : "Compensación recibida"}
+                              </span>
+                              <span
+                                className={`text-[15px] font-bold ${
+                                  canceladoPorMi
+                                    ? "text-red-800"
+                                    : "text-emerald-800"
+                                }`}
+                              >
+                                {money(
+                                  canceladoPorMi
+                                    ? Number(sol.garantia_transportista || 0)
+                                    : Number(sol.compensacion || 0)
+                                )}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+
+                        {sol.motivo_cancelacion && (
+                          <p className="text-[12px] text-zinc-500">
+                            <strong className="text-zinc-700">Motivo:</strong>{" "}
+                            {sol.motivo_cancelacion}
+                          </p>
+                        )}
+
+                        {sol.estado === "Completado" && (
+                          <div className="pt-3 border-t border-zinc-100">
+                            {rating ? (
+                              <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                                <Star className="w-4 h-4 fill-amber-400 text-amber-400 mt-0.5 shrink-0" />
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <StarRating
+                                      value={rating.estrellas}
+                                      readOnly
+                                      size="sm"
+                                    />
+                                    <span className="text-[12px] font-bold text-amber-800">
+                                      {rating.estrellas}/5
+                                    </span>
+                                  </div>
+                                  {rating.comentario && (
+                                    <p className="text-[12px] text-amber-900/80">
+                                      &ldquo;{rating.comentario}&rdquo;
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="flex items-center gap-1.5 text-[12px] text-zinc-500">
+                                <Clock className="w-3.5 h-3.5" />
+                                Esperando la calificación del cliente
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        <p className="text-[12px] text-zinc-400">
+                          {sol.estado === "Completado" && completadoEl
+                            ? `Completado el ${completadoEl}`
+                            : sol.estado === "Cancelado" && canceladoEl
+                            ? `Cancelado el ${canceladoEl}`
+                            : null}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

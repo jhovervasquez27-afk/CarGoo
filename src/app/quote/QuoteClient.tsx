@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useQuote } from "@/context/QuoteContext";
@@ -15,6 +14,14 @@ import ProfileEditorForm from "@/components/profile/ProfileEditorForm";
 import { VEHICLE_CONFIGS } from "@/lib/constants/vehicles";
 import { VehicleCategory } from "@/types/vehicle";
 import {
+  ServiceFeedback,
+  ServiceLifecycleFields,
+  ServiceRating,
+  ServiceStatus,
+} from "@/types/service";
+import ClientServiceActions from "@/components/services/ClientServiceActions";
+import ServiceStatusBadge from "@/components/services/ServiceStatusBadge";
+import {
   Package,
   CheckCircle2,
   ArrowLeft,
@@ -25,9 +32,11 @@ import {
   Plus,
   Calculator,
   UserCog,
+  AlertCircle,
+  X,
 } from "lucide-react";
 
-interface SolicitudCliente {
+interface SolicitudCliente extends ServiceLifecycleFields {
   id: string;
   categoria_vehiculo: VehicleCategory;
   descripcion_carga: string;
@@ -39,7 +48,8 @@ interface SolicitudCliente {
   hora_salida: string;
   precio_total: number;
   deposito_cliente: number;
-  estado: "Pendiente" | "Asignado" | "Completado" | "Cancelado";
+  garantia_transportista: number;
+  estado: ServiceStatus;
   created_at: string;
 }
 
@@ -50,6 +60,8 @@ export default function QuoteClient() {
 
   const [activeTab, setActiveTab] = useState<"new" | "history" | "profile">("new");
   const [solicitudes, setSolicitudes] = useState<SolicitudCliente[]>([]);
+  const [ratings, setRatings] = useState<Record<string, ServiceRating>>({});
+  const [feedback, setFeedback] = useState<ServiceFeedback | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
@@ -76,21 +88,28 @@ export default function QuoteClient() {
     setHistoryLoading(false);
   }, [user]);
 
+  const fetchRatings = useCallback(async () => {
+    if (!user || user.role !== "cliente") return;
+    const { data, error } = await supabase
+      .from("calificaciones")
+      .select("id, solicitud_id, estrellas, comentario, created_at")
+      .eq("cliente_id", user.id);
+
+    if (!error && data) {
+      const map: Record<string, ServiceRating> = {};
+      (data as ServiceRating[]).forEach((rating) => {
+        map[rating.solicitud_id] = rating;
+      });
+      setRatings(map);
+    }
+  }, [user]);
+
   useEffect(() => {
     if (!authLoading && user && user.role === "cliente") {
-      let active = true;
-      supabase
-        .from("solicitudes")
-        .select("*")
-        .eq("cliente_id", user.id)
-        .order("created_at", { ascending: false })
-        .then(({ data, error }) => {
-          if (!active) return;
-          if (!error && data) {
-            setSolicitudes(data as SolicitudCliente[]);
-          }
-          setHistoryLoading(false);
-        });
+      Promise.resolve().then(() => {
+        void fetchHistory();
+        void fetchRatings();
+      });
 
       const channel = supabase
         .channel(`cliente-quote-history-${user.id}`)
@@ -106,14 +125,25 @@ export default function QuoteClient() {
             void fetchHistory();
           }
         )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "calificaciones",
+            filter: `cliente_id=eq.${user.id}`,
+          },
+          () => {
+            void fetchRatings();
+          }
+        )
         .subscribe();
 
       return () => {
-        active = false;
         supabase.removeChannel(channel);
       };
     }
-  }, [authLoading, user, fetchHistory]);
+  }, [authLoading, user, fetchHistory, fetchRatings]);
 
   if (authLoading) {
     return (
@@ -140,6 +170,10 @@ export default function QuoteClient() {
       </div>
     );
   }
+
+  const handleChanged = async () => {
+    await Promise.all([fetchHistory(), fetchRatings()]);
+  };
 
   const currentStep = draft.currentStep || 1;
   const vehicleConfig =
@@ -227,6 +261,33 @@ export default function QuoteClient() {
           </div>
         ) : activeTab === "history" ? (
           <div className="space-y-6 animate-fade-up">
+            {feedback && (
+              <div
+                className={`p-4 rounded-2xl border text-[14px] font-semibold flex items-start justify-between gap-3 shadow-sm ${
+                  feedback.tipo === "ok"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-red-50 border-red-200 text-red-800"
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  {feedback.tipo === "ok" ? (
+                    <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-5 h-5 shrink-0 text-red-600 mt-0.5" />
+                  )}
+                  <span>{feedback.texto}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFeedback(null)}
+                  aria-label="Cerrar mensaje"
+                  className="shrink-0 w-7 h-7 rounded-full hover:bg-black/5 flex items-center justify-center transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
             {historyLoading ? (
               <div className="bg-white rounded-3xl p-16 text-center text-zinc-500 flex items-center justify-center gap-2 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
                 <Loader2 className="w-5 h-5 animate-spin text-zinc-900" />
@@ -271,17 +332,7 @@ export default function QuoteClient() {
                             {sol.descripcion_carga}
                           </h3>
                         </div>
-                        <span
-                          className={`text-xs font-bold px-3.5 py-1.5 rounded-full shrink-0 ${
-                            sol.estado === "Pendiente"
-                              ? "bg-orange-50 text-orange-700"
-                              : sol.estado === "Asignado"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-zinc-100 text-zinc-700"
-                          }`}
-                        >
-                          {sol.estado}
-                        </span>
+                        <ServiceStatusBadge estado={sol.estado} />
                       </div>
 
                       <div className="bg-[#f5f5f7]/80 rounded-2xl p-4 space-y-2 text-[14px] text-zinc-600">
@@ -308,6 +359,14 @@ export default function QuoteClient() {
                           S/ {Number(sol.precio_total).toFixed(2)}
                         </span>
                       </div>
+
+                      <ClientServiceActions
+                        solicitud={sol}
+                        rating={ratings[sol.id]}
+                        onChanged={handleChanged}
+                        onFeedback={setFeedback}
+                        className="pt-3 border-t border-black/[0.05]"
+                      />
                     </div>
                   );
                 })}

@@ -161,7 +161,7 @@ export default function RouteSelectionStep() {
     }
   };
 
-  // 4. Validaciones de HU-04 (Cobertura, Distancia, Fecha y Hora)
+  // 4. Validaciones de cobertura, distancia, fecha y hora
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
 
@@ -200,7 +200,7 @@ export default function RouteSelectionStep() {
   };
 
   const handleBackToCargo = () => {
-    // Conservar datos actuales de HU-04 en QuoteContext al retroceder
+    // Conservar datos actuales de ruta en QuoteContext al retroceder
     updateDraft({
       origin,
       destination,
@@ -220,7 +220,7 @@ export default function RouteSelectionStep() {
       return;
     }
 
-    // Guardar en QuoteContext preservando datos de HU-03 y avanzando hacia HU-05
+    // Guardar en QuoteContext preservando datos de carga y avanzando a la cotización
     updateDraft({
       origin,
       destination,

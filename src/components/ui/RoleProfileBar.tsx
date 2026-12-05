@@ -135,14 +135,9 @@ export default function RoleProfileBar({
   return (
     <div className="min-h-screen bg-[#141416] flex flex-col">
       {/* Barra superior oscura estilo Quantro */}
-      <header className="h-20 bg-[#141416] px-4 sm:px-7 flex items-center justify-between sticky top-0 z-30">
+      <header className="h-20 bg-[#141416] px-4 sm:px-4 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-6">
-          <Logo size="md" variant="light" />
-
-          <div className="hidden md:flex items-center gap-2.5 bg-[#202023] border border-white/10 rounded-full px-4 py-2 text-[13px] text-zinc-400">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>Panel CarGoo · Huamanga</span>
-          </div>
+          <Logo size="lg" variant="light" />
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4">
@@ -179,20 +174,6 @@ export default function RoleProfileBar({
               </span>
             </div>
           </div>
-
-          {/* Botón Cerrar sesión en barra superior */}
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={isSigningOut}
-            title="Cerrar sesión"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#202023] border border-white/10 hover:bg-red-500/15 hover:border-red-500/30 hover:text-red-300 text-[13px] font-semibold text-zinc-300 transition-all duration-200 cursor-pointer disabled:opacity-50"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            <span className="hidden md:inline">
-              {isSigningOut ? "Saliendo..." : "Cerrar sesión"}
-            </span>
-          </button>
         </div>
       </header>
 

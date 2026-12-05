@@ -1,6 +1,6 @@
 "use client";
 
-// HU-04: Componente base para Mapa y Direcciones (Mapbox)
+// Componente base para mapa y direcciones (Mapbox)
 export default function MapboxPlaceholder() {
   return (
     <div className="rounded-xl border border-zinc-200 p-6 bg-white shadow-sm w-full">
@@ -11,7 +11,7 @@ export default function MapboxPlaceholder() {
 
       <div className="bg-zinc-100 border border-dashed border-zinc-300 rounded-lg h-64 flex flex-col items-center justify-center text-xs text-zinc-500 gap-2">
         <p className="font-semibold text-zinc-700">Visor de Mapa Mapbox (Huamanga)</p>
-        <p>[HU-04: Renderizado de mapa, pines origen/destino y cálculo de distancia - Pendiente]</p>
+        <p>Selecciona origen y destino para calcular la distancia.</p>
       </div>
     </div>
   );

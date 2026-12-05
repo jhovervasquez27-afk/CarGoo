@@ -1,6 +1,6 @@
 "use client";
 
-// HU-03, HU-04, HU-05: Contexto para el flujo multi-paso de cotización
+// Contexto para el flujo multi-paso de cotización
 import React, { createContext, useContext, useState, ReactNode } from "react";
 import { VehicleCategory } from "@/types/vehicle";
 import { LoadType } from "@/types/cargo";
@@ -8,7 +8,7 @@ import { GeoPoint } from "@/types/map";
 import { QuoteBreakdown } from "@/types/quote";
 
 export interface QuoteDraftState {
-  // HU-03: Carga
+  // Carga
   vehicleCategory: VehicleCategory;
   loadType: LoadType;
   description: string;
@@ -18,7 +18,7 @@ export interface QuoteDraftState {
   approxWeightKg: number | null;
   isCargoConfigured: boolean;
 
-  // HU-04: Ruta
+  // Ruta
   origin: GeoPoint | null;
   destination: GeoPoint | null;
   distanceKm: number;
@@ -28,7 +28,7 @@ export interface QuoteDraftState {
   scheduledTime: string;
   isRouteConfigured: boolean;
 
-  // HU-05: Cotización
+  // Cotización
   quote: QuoteBreakdown | null;
 
   // Control de flujo multi-paso (1: Carga, 2: Ruta/Direcciones, 3: Cotización)

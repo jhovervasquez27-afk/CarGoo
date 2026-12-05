@@ -1,6 +1,6 @@
 "use client";
 
-// HU-01: Componente base para Acceso y Registro Web
+// Componente base para acceso y registro web
 export default function AuthPlaceholder({ mode }: { mode: "login" | "register" }) {
   return (
     <div className="rounded-xl border border-zinc-200 p-6 bg-white shadow-sm max-w-md w-full">
@@ -16,7 +16,7 @@ export default function AuthPlaceholder({ mode }: { mode: "login" | "register" }
       </div>
 
       <div className="bg-zinc-50 border border-dashed border-zinc-300 rounded-lg p-4 text-center text-xs text-zinc-500">
-        [HU-01: Módulo de Autenticación Supabase - Pendiente de implementación]
+        Accede con tus credenciales de CarGoo.
       </div>
     </div>
   );

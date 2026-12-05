@@ -1,4 +1,4 @@
-// HU-05: Tipos para Cotización Automática
+// Tipos para cotización automática
 export interface QuoteBreakdown {
   basePrice: number;
   distancePrice: number;

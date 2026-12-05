@@ -109,7 +109,7 @@ export default function CargoConfigurationForm() {
     }
   };
 
-  // Validaciones según criterios de aceptación de HU-03 y reglas de peso
+  // Validaciones de peso y capacidad
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
 

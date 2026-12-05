@@ -7,7 +7,7 @@ export const HUAMANGA_CENTER = {
   zoom: 14,
 };
 
-// Bounding box del área urbana y distritos principales de Huamanga (Regla configurable para el MVP)
+// Bounding box del área urbana y distritos principales de Huamanga
 // Cubre: Ayacucho Centro, San Juan Bautista, Carmen Alto, Jesús Nazareno, Aeropuerto y Terminal
 export const HUAMANGA_BOUNDS = {
   minLon: -74.2600,
@@ -16,7 +16,7 @@ export const HUAMANGA_BOUNDS = {
   maxLat: -13.1300,
 };
 
-// Puntos de referencia y atajos urbanos en Huamanga para el MVP
+// Puntos de referencia y atajos urbanos en Huamanga
 export const HUAMANGA_LANDMARKS = [
   {
     name: "Plaza Mayor de Huamanga",

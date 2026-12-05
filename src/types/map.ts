@@ -1,4 +1,4 @@
-// HU-04: Tipos para Direcciones y Distancia (Mapbox)
+// Tipos para direcciones y distancia (Mapbox)
 export interface GeoPoint {
   latitude: number;
   longitude: number;

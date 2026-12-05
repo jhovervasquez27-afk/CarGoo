@@ -1,4 +1,4 @@
-// HU-05: Algoritmo de Cotización Automática
+// Algoritmo de cotización automática
 // Tarifa = Tarifa Base del Vehículo + (Kilómetros * Costo por Km) + (Ayudantes * Costo Ayudante)
 // Desglose: 15% depósito inicial en plataforma + 85% pago físico al transportista
 

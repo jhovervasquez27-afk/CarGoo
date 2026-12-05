@@ -9,13 +9,13 @@ export interface VehicleConfig {
   maxCapacityKg: number;
 }
 
-// Configuración de modalidades de vehículos en Huamanga según wireframe y backlog
+// Configuración de modalidades de vehículos en Huamanga
 export const VEHICLE_CONFIGS: Record<VehicleCategory, VehicleConfig> = {
   moto: {
     id: "moto",
     name: "Moto o panel pequeño",
     description: "Ideal para paquetes pequeños, cajas y mandados urgentes",
-    baseFare: 15, // Tarifa base documentada en wireframe
+    baseFare: 15, // Tarifa base
     costPerKm: 2.0,
     maxCapacityKg: 100,
   },
@@ -23,7 +23,7 @@ export const VEHICLE_CONFIGS: Record<VehicleCategory, VehicleConfig> = {
     id: "auto",
     name: "Auto o van",
     description: "Maletas, paquetes medianos y electrodomésticos pequeños",
-    baseFare: 25, // Tarifa base documentada en wireframe
+    baseFare: 25, // Tarifa base
     costPerKm: 2.5,
     maxCapacityKg: 250,
   },
@@ -31,7 +31,7 @@ export const VEHICLE_CONFIGS: Record<VehicleCategory, VehicleConfig> = {
     id: "camioneta",
     name: "Camioneta o unidad grande",
     description: "Muebles, mudanzas completas o cargas voluminosas",
-    baseFare: 100, // Tarifa base documentada en wireframe
+    baseFare: 100, // Tarifa base
     costPerKm: 4.0,
     maxCapacityKg: 1500,
   },
