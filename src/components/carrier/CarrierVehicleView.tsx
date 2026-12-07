@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import CarrierMultiVehicleManager from "@/components/carrier/CarrierMultiVehicleManager";
 import ProfileEditorForm from "@/components/profile/ProfileEditorForm";
 import RoleProfileBar from "@/components/ui/RoleProfileBar";
+import CarrierAvailabilityToggle from "@/components/carrier/CarrierAvailabilityToggle";
 import { Loader2, ClipboardList, Truck, UserCog } from "lucide-react";
 
 export default function CarrierVehicleView() {
@@ -39,10 +40,11 @@ export default function CarrierVehicleView() {
   return (
     <RoleProfileBar
       user={user}
+      headerActions={<CarrierAvailabilityToggle />}
       tabs={[
         {
           id: "requests",
-          label: "Cotizaciones compatibles",
+          label: "Solicitudes",
           icon: <ClipboardList className="w-5 h-5" />,
           href: "/carrier/requests",
           active: false,

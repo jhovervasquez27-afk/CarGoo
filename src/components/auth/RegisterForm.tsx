@@ -240,26 +240,27 @@ export default function RegisterForm() {
 
       {/* Mensaje si la confirmación por correo está habilitada en Supabase */}
       {isConfirmationPending && (
-        <div className="mb-5 p-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-sm flex items-start gap-3">
-          <Mail className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-          <div className="space-y-2">
-            <p className="font-bold">Registro recibido — Verificación de correo requerida</p>
-            <p className="text-xs text-blue-800 leading-relaxed">
-              Hemos enviado un enlace de confirmación a tu correo <strong>{email}</strong>. Por
-              favor revísalo para activar tu cuenta antes de iniciar sesión.
-            </p>
-            <p className="text-[11px] text-blue-600">
-              *(Tip local: Si deseas iniciar sesión sin confirmar correos en desarrollo,
-              desactiva la casilla &quot;Confirm email&quot; en el panel de Supabase).*
-            </p>
-            <Link
-              href="/login"
-              className="inline-block mt-1 px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
-            >
-              Ir a Iniciar Sesión
-            </Link>
+          <div className="mb-5 p-4 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-sm flex items-start gap-3">
+            <Mail className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+            <div className="space-y-2">
+              <p className="font-bold">Cuenta creada. Confirma tu correo para continuar</p>
+              <p className="text-xs text-blue-800 leading-relaxed">
+                Te enviamos un enlace de confirmación a{" "}
+                <strong className="font-bold">{email}</strong>. Debes abrir ese correo y
+                confirmar tu cuenta antes de iniciar sesión en CarGoo.
+              </p>
+              <p className="text-xs text-blue-800 leading-relaxed">
+                Si no encuentras el mensaje, revisa tu carpeta de spam, promociones o correo
+                no deseado.
+              </p>
+              <Link
+                  href="/login"
+                  className="inline-block mt-1 px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
+              >
+                Ir a iniciar sesión
+              </Link>
+            </div>
           </div>
-        </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -388,12 +389,18 @@ export default function RegisterForm() {
             />
           </div>
           {errors.email && (
-            <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
-              <AlertCircle className="w-3.5 h-3.5" />
-              {errors.email}
-            </p>
+              <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5" />
+                {errors.email}
+              </p>
           )}
+
+          <p className="mt-2 text-[11px] leading-relaxed text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            Usaremos este correo para enviarte el enlace de confirmación. Después de crear
+            tu cuenta, revisa tu bandeja de entrada o spam para activarla.
+          </p>
         </div>
+
 
         {/* Contraseña */}
         <div>

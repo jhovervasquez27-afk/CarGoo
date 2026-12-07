@@ -109,13 +109,25 @@ export default function MapboxRouteMap({
     if (origin) {
       if (!originMarkerRef.current) {
         // Crear elemento DOM personalizado para el marcador de Origen
+        const wrapper = document.createElement("div");
+        wrapper.className = "flex flex-col items-center";
+
         const el = document.createElement("div");
-        el.className = "flex items-center justify-center w-8 h-8 rounded-full bg-blue-600 text-white font-black text-xs shadow-lg border-2 border-white ring-2 ring-blue-500/30 cursor-pointer";
+        el.className =
+          "flex items-center justify-center w-12 h-12 rounded-full bg-[#171717] text-amber-400 font-black text-lg shadow-[0_10px_25px_rgba(0,0,0,0.35)] border-[3px] border-white ring-4 ring-amber-400/40 cursor-pointer";
         el.innerText = "A";
 
-        originMarkerRef.current = new mapboxgl.Marker({ element: el, draggable: true })
+        const tag = document.createElement("span");
+        tag.className =
+          "mt-1 px-2.5 py-0.5 rounded-full bg-white text-[10px] font-bold uppercase tracking-wide text-[#171717] shadow-md border border-zinc-200";
+        tag.innerText = "Origen";
+
+        wrapper.appendChild(el);
+        wrapper.appendChild(tag);
+
+        originMarkerRef.current = new mapboxgl.Marker({ element: wrapper, draggable: true, anchor: "bottom" })
           .setLngLat([origin.longitude, origin.latitude])
-          .setPopup(new mapboxgl.Popup({ offset: 15 }).setHTML("<b class='text-xs text-blue-900'>Punto de Origen (A)</b>"))
+          .setPopup(new mapboxgl.Popup({ offset: 30 }).setHTML("<b class='text-xs text-blue-900'>Punto de Origen (A)</b>"))
           .addTo(map);
 
         originMarkerRef.current.on("dragend", () => {
@@ -145,13 +157,25 @@ export default function MapboxRouteMap({
     if (destination) {
       if (!destinationMarkerRef.current) {
         // Crear elemento DOM personalizado para el marcador de Destino
+        const wrapper = document.createElement("div");
+        wrapper.className = "flex flex-col items-center";
+
         const el = document.createElement("div");
-        el.className = "flex items-center justify-center w-8 h-8 rounded-full bg-orange-600 text-white font-black text-xs shadow-lg border-2 border-white ring-2 ring-orange-500/30 cursor-pointer";
+        el.className =
+          "flex items-center justify-center w-12 h-12 rounded-full bg-orange-600 text-white font-black text-lg shadow-[0_10px_25px_rgba(0,0,0,0.35)] border-[3px] border-white ring-4 ring-orange-400/40 cursor-pointer";
         el.innerText = "B";
 
-        destinationMarkerRef.current = new mapboxgl.Marker({ element: el, draggable: true })
+        const tag = document.createElement("span");
+        tag.className =
+          "mt-1 px-2.5 py-0.5 rounded-full bg-white text-[10px] font-bold uppercase tracking-wide text-orange-700 shadow-md border border-zinc-200";
+        tag.innerText = "Destino";
+
+        wrapper.appendChild(el);
+        wrapper.appendChild(tag);
+
+        destinationMarkerRef.current = new mapboxgl.Marker({ element: wrapper, draggable: true, anchor: "bottom" })
           .setLngLat([destination.longitude, destination.latitude])
-          .setPopup(new mapboxgl.Popup({ offset: 15 }).setHTML("<b class='text-xs text-orange-900'>Punto de Destino (B)</b>"))
+          .setPopup(new mapboxgl.Popup({ offset: 30 }).setHTML("<b class='text-xs text-orange-900'>Punto de Destino (B)</b>"))
           .addTo(map);
 
         destinationMarkerRef.current.on("dragend", () => {

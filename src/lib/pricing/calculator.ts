@@ -1,5 +1,6 @@
 // Algoritmo de cotización automática
-// Tarifa = Tarifa Base del Vehículo + (Kilómetros * Costo por Km) + (Ayudantes * Costo Ayudante)
+// Tarifa = Tarifa Base del Vehículo + (Kilómetros * Costo por Km)
+// La tarifa base cubre los trayectos cortos. El ayudante es opcional y no tiene costo.
 // Desglose: 15% depósito inicial en plataforma + 85% pago físico al transportista
 
 import { QuoteBreakdown } from "@/types/quote";

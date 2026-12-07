@@ -13,26 +13,26 @@ export interface VehicleConfig {
 export const VEHICLE_CONFIGS: Record<VehicleCategory, VehicleConfig> = {
   moto: {
     id: "moto",
-    name: "Moto o panel pequeño",
-    description: "Ideal para paquetes pequeños, cajas y mandados urgentes",
-    baseFare: 15, // Tarifa base
-    costPerKm: 2.0,
+    name: "Moto carga",
+    description: "Ideal para paquetes pequeños, cajas",
+    baseFare: 5, // Tarifa base para trayectos cortos
+    costPerKm: 3.0,
     maxCapacityKg: 100,
   },
   auto: {
     id: "auto",
     name: "Auto o van",
     description: "Maletas, paquetes medianos y electrodomésticos pequeños",
-    baseFare: 25, // Tarifa base
-    costPerKm: 2.5,
+    baseFare: 10, // Tarifa base para trayectos cortos
+    costPerKm: 4.0,
     maxCapacityKg: 250,
   },
   camioneta: {
     id: "camioneta",
-    name: "Camioneta o unidad grande",
+    name: "Unidad grande",
     description: "Muebles, mudanzas completas o cargas voluminosas",
-    baseFare: 100, // Tarifa base
-    costPerKm: 4.0,
+    baseFare: 50, // Tarifa base para trayectos cortos
+    costPerKm: 5.0,
     maxCapacityKg: 1500,
   },
   camion_pequeno: {
@@ -53,4 +53,4 @@ export const VEHICLE_CONFIGS: Record<VehicleCategory, VehicleConfig> = {
   },
 };
 
-export const COST_PER_HELPER = 20; // S/ por ayudante de carga
+export const COST_PER_HELPER = 0; // El ayudante es un apoyo opcional sin costo adicional

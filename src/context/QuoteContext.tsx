@@ -16,7 +16,12 @@ export interface QuoteDraftState {
   helpersCount: number;
   packageCount: number | null;
   approxWeightKg: number | null;
+  cargoPhotoPath: string | null;
   isCargoConfigured: boolean;
+
+  // Visibilidad y tiempo de espera para aceptación
+  allowedCarrierIds: string[] | null;
+  waitMinutes: number;
 
   // Ruta
   origin: GeoPoint | null;
@@ -50,7 +55,10 @@ const defaultState: QuoteDraftState = {
   helpersCount: 0,
   packageCount: null,
   approxWeightKg: null,
+  cargoPhotoPath: null,
   isCargoConfigured: false,
+  allowedCarrierIds: null,
+  waitMinutes: 30,
   origin: null,
   destination: null,
   distanceKm: 0,

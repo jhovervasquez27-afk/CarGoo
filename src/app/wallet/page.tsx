@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase/client";
 import RoleProfileBar, { ProfileTabItem } from "@/components/ui/RoleProfileBar";
+import CarrierAvailabilityToggle from "@/components/carrier/CarrierAvailabilityToggle";
 import {
   Calculator,
   Clock,
@@ -105,7 +106,7 @@ export default function WalletPage() {
       ? [
           {
             id: "requests",
-            label: "Cotizaciones compatibles",
+            label: "Solicitudes",
             icon: <ClipboardList className="w-5 h-5" />,
             href: "/carrier/requests",
             active: false,
@@ -143,17 +144,20 @@ export default function WalletPage() {
         ];
 
   return (
-    <RoleProfileBar user={user} tabs={sidebarTabs}>
+    <RoleProfileBar
+      user={user}
+      headerActions={
+        user.role === "transportista" ? <CarrierAvailabilityToggle /> : undefined
+      }
+      tabs={sidebarTabs}
+    >
       <div className="max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-8 animate-fade-up">
         {/* Encabezado + Volver al panel */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-[28px] sm:text-[34px] font-bold tracking-[-0.02em] leading-tight text-zinc-900">
-              Billetera CarGoo
+            <h1 className="text-[26px] sm:text-[30px] font-bold tracking-[-0.02em] leading-tight text-zinc-900">
+              Billetera
             </h1>
-            <p className="text-[15px] text-zinc-500 mt-1">
-              Gestiona tu saldo disponible, garantías retenidas y recargas instantáneas.
-            </p>
           </div>
 
           <Link
