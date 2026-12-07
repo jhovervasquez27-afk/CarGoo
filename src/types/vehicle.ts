@@ -35,6 +35,7 @@ export interface Vehicle {
   marca: string;
   modelo: string;
   capacidadKg: number;
+  operativo?: boolean;
   fotos?: VehiclePhoto[];
   createdAt?: string;
   updatedAt?: string;

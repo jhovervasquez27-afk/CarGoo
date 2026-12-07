@@ -7,7 +7,6 @@ import { VehicleCategory, MVP_VEHICLE_CATEGORIES, VehiclePhoto } from "@/types/v
 import { VEHICLE_CONFIGS } from "@/lib/constants/vehicles";
 import { VEHICLE_PHOTOS_BUCKET, getStoragePublicUrl } from "@/lib/photos/validation";
 import { uploadFormDataWithProgress } from "@/lib/photos/uploadClient";
-import CarrierAvatarManager from "@/components/photos/CarrierAvatarManager";
 import VehiclePhotoGallery from "@/components/photos/VehiclePhotoGallery";
 import {
   Truck,
@@ -24,7 +23,7 @@ import {
 } from "lucide-react";
 
 export default function CarrierVehicleForm() {
-  const { user, isLoading: authLoading, refreshProfile, updateAvatar } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
 
   // Estados del formulario de vehículo
   const [licencia, setLicencia] = useState("");
@@ -52,6 +51,7 @@ export default function CarrierVehicleForm() {
       marca: string;
       modelo: string;
       capacidadKg: number;
+      operativo: boolean;
     } | null;
   } | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -103,6 +103,7 @@ export default function CarrierVehicleForm() {
                   marca: vehicleData.marca,
                   modelo: vehicleData.modelo,
                   capacidadKg: vehicleData.capacidad_kg,
+                  operativo: vehicleData.operativo ?? true,
                 }
               : null,
           });
@@ -309,6 +310,7 @@ export default function CarrierVehicleForm() {
           marca: savedVehicle.marca,
           modelo: savedVehicle.modelo,
           capacidadKg: savedVehicle.capacidad_kg,
+          operativo: savedVehicle.operativo ?? true,
         },
       });
       setIsEditing(false);
@@ -356,16 +358,6 @@ export default function CarrierVehicleForm() {
             </span>
           </div>
         </div>
-
-        {/* Gestor de fotografía de perfil del transportista */}
-        <CarrierAvatarManager
-          fullName={user?.fullName || "Transportista"}
-          avatarUrl={user?.avatarUrl}
-          onAvatarUpdated={async (newUrl, newPath) => {
-            updateAvatar(newPath ?? null, newUrl);
-            await refreshProfile();
-          }}
-        />
 
         {/* Aviso informativo */}
         <div className="p-4 rounded-2xl bg-zinc-50/90 border border-zinc-200/80 text-xs text-zinc-600 flex items-start gap-2.5">
@@ -442,16 +434,40 @@ export default function CarrierVehicleForm() {
               </span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between">
+            <div
+              className={`p-4 rounded-2xl border flex items-center justify-between ${
+                existingRecord.vehiculo.operativo
+                  ? "bg-emerald-50/70 border-emerald-200"
+                  : "bg-zinc-50 border-zinc-200"
+              }`}
+            >
               <div>
-                <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">
+                <span
+                  className={`text-[11px] font-bold uppercase tracking-wider block ${
+                    existingRecord.vehiculo.operativo
+                      ? "text-emerald-800"
+                      : "text-zinc-500"
+                  }`}
+                >
                   Estado Operativo
                 </span>
-                <span className="text-xs font-bold text-emerald-700 mt-0.5 block">
-                  Habilitado para solicitudes
+                <span
+                  className={`text-xs font-bold mt-0.5 block ${
+                    existingRecord.vehiculo.operativo
+                      ? "text-emerald-700"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  {existingRecord.vehiculo.operativo
+                    ? "Recibiendo solicitudes"
+                    : "Fuera de servicio"}
                 </span>
               </div>
-              <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+              {existingRecord.vehiculo.operativo ? (
+                <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+              ) : (
+                <AlertCircle className="w-6 h-6 text-zinc-400" />
+              )}
             </div>
           </div>
         </div>

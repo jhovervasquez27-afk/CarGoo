@@ -16,7 +16,6 @@ import {
   ArrowRight,
   ArrowLeft,
   AlertCircle,
-  CheckCircle2,
   Navigation,
 } from "lucide-react";
 
@@ -147,21 +146,7 @@ export default function RouteSelectionStep() {
     await updatePointByType(activeSelectionMode, lat, lng);
   };
 
-  // 3. Selección directa desde puntos de referencia conocidos
-  const handleSelectLandmark = (landmark: typeof HUAMANGA_LANDMARKS[0], type: "origin" | "destination") => {
-    const point: GeoPoint = {
-      latitude: landmark.latitude,
-      longitude: landmark.longitude,
-      address: landmark.address,
-    };
-    if (type === "origin") {
-      setOrigin(point);
-    } else {
-      setDestination(point);
-    }
-  };
-
-  // 4. Validaciones de cobertura, distancia, fecha y hora
+  // 3. Validaciones de cobertura, distancia, fecha y hora
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
 
@@ -237,20 +222,17 @@ export default function RouteSelectionStep() {
   };
 
   return (
-    <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-zinc-200/80 p-6 sm:p-9 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-8">
+    <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-zinc-200/80 p-5 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-6">
       {/* Encabezado del Paso 2 */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-100 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-100 pb-5">
         <div>
-          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/70 text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-3">
+          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/70 text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-2">
             <span className="w-2 h-2 rounded-full bg-amber-500" />
-            Paso 2 de 3 · Ruta vial en Huamanga
+            Paso 2 de 3
           </span>
-          <h2 className="text-[24px] sm:text-[28px] font-bold text-[#171717] tracking-[-0.02em]">
-            Direcciones, Ruta y Horario
+          <h2 className="text-[22px] sm:text-[26px] font-bold text-[#171717] tracking-[-0.02em]">
+            Ruta y horario
           </h2>
-          <p className="text-[14px] text-zinc-500 mt-1">
-            Fija el origen y destino en el mapa para trazar la ruta y calcular el kilometraje real.
-          </p>
         </div>
 
         <button
@@ -266,13 +248,10 @@ export default function RouteSelectionStep() {
       <form onSubmit={handleContinue} className="space-y-7" noValidate>
         {/* Disposición Desktop: Formulario (Izquierda) + Mapa (Derecha) | Móvil: Vertical */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
-          {/* COLUMNA IZQUIERDA: Formulario de Direcciones, Atajos y Horario (5 cols) */}
+          {/* COLUMNA IZQUIERDA: Formulario de Direcciones y Horario (5 cols) */}
           <div className="lg:col-span-5 space-y-5">
             {/* Selector de modo de fijación en el mapa */}
             <div>
-              <label className="block text-[12px] font-bold text-zinc-600 uppercase tracking-wider mb-2.5">
-                Modo de selección en mapa:
-              </label>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
@@ -384,25 +363,6 @@ export default function RouteSelectionStep() {
               )}
             </div>
 
-            {/* Puntos de Referencia / Atajos Populares en Huamanga */}
-            <div>
-              <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider block mb-2">
-                Atajos rápidos para {activeSelectionMode === "origin" ? "Origen (A)" : "Destino (B)"}:
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {HUAMANGA_LANDMARKS.slice(0, 4).map((lm) => (
-                  <button
-                    type="button"
-                    key={lm.name}
-                    onClick={() => handleSelectLandmark(lm, activeSelectionMode)}
-                    className="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-zinc-100 hover:bg-amber-100 hover:text-amber-900 text-zinc-700 transition cursor-pointer"
-                  >
-                    {lm.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Tarjeta Métrica Oscura: Distancia Vial Calculada */}
             <div className="p-5 rounded-3xl bg-[#171717] text-white shadow-[0_12px_30px_rgb(0,0,0,0.12)]">
               <div className="flex items-center justify-between mb-2">
@@ -437,52 +397,60 @@ export default function RouteSelectionStep() {
             </div>
 
             {/* Selección de Fecha y Hora del Traslado */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-              <div>
-                <label className="block text-[11px] font-bold text-zinc-600 uppercase tracking-wider mb-1.5">
-                  Fecha del Servicio *
-                </label>
-                <div className="relative">
-                  <Calendar className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="date"
-                    min={todayDateStr}
-                    value={scheduledDate}
-                    onChange={(e) => setScheduledDate(e.target.value)}
-                    className="w-full pl-10 pr-3 py-3 rounded-2xl border border-zinc-200 bg-zinc-50/70 focus:bg-white text-xs text-[#171717] font-semibold focus:outline-none focus:border-[#171717] transition"
-                  />
-                </div>
-                {errors.scheduledDate && (
-                  <p className="text-[11px] text-red-600 mt-1">{errors.scheduledDate}</p>
-                )}
+            <div className="p-4 rounded-2xl bg-white border border-zinc-200/80 shadow-[0_4px_16px_rgb(0,0,0,0.03)]">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="w-7 h-7 rounded-full bg-amber-400/20 text-amber-700 flex items-center justify-center">
+                  <Calendar className="w-4 h-4" />
+                </span>
+                <p className="text-[13px] font-bold text-[#171717]">
+                  Fecha y hora del traslado
+                </p>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-zinc-600 uppercase tracking-wider mb-1.5">
-                  Hora de Salida *
-                </label>
-                <div className="relative">
-                  <Clock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="time"
-                    min={scheduledDate === todayDateStr ? currentTimeStr : undefined}
-                    value={scheduledTime}
-                    onChange={(e) => setScheduledTime(e.target.value)}
-                    className="w-full pl-10 pr-3 py-3 rounded-2xl border border-zinc-200 bg-zinc-50/70 focus:bg-white text-xs text-[#171717] font-semibold focus:outline-none focus:border-[#171717] transition"
-                  />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-600 uppercase tracking-wider mb-1.5">
+                    Fecha del Servicio *
+                  </label>
+                  <div className="relative">
+                    <Calendar className="w-5 h-5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="date"
+                      min={todayDateStr}
+                      value={scheduledDate}
+                      onChange={(e) => setScheduledDate(e.target.value)}
+                      className="w-full pl-11 pr-3 py-3.5 rounded-2xl border border-zinc-200 bg-zinc-50/70 focus:bg-white text-sm text-[#171717] font-bold focus:outline-none focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/10 transition cursor-pointer"
+                    />
+                  </div>
+                  {errors.scheduledDate && (
+                    <p className="text-[11px] text-red-600 mt-1">{errors.scheduledDate}</p>
+                  )}
                 </div>
-                {errors.scheduledTime && (
-                  <p className="text-[11px] text-red-600 mt-1">{errors.scheduledTime}</p>
-                )}
+
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-600 uppercase tracking-wider mb-1.5">
+                    Hora de Salida *
+                  </label>
+                  <div className="relative">
+                    <Clock className="w-5 h-5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="time"
+                      min={scheduledDate === todayDateStr ? currentTimeStr : undefined}
+                      value={scheduledTime}
+                      onChange={(e) => setScheduledTime(e.target.value)}
+                      className="w-full pl-11 pr-3 py-3.5 rounded-2xl border border-zinc-200 bg-zinc-50/70 focus:bg-white text-sm text-[#171717] font-bold focus:outline-none focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/10 transition cursor-pointer"
+                    />
+                  </div>
+                  {errors.scheduledTime && (
+                    <p className="text-[11px] text-red-600 mt-1">{errors.scheduledTime}</p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
           {/* COLUMNA DERECHA: Mapa Interactivo Mapbox (7 cols) */}
           <div className="lg:col-span-7 flex flex-col">
-            <label className="block text-[12px] font-bold text-zinc-600 uppercase tracking-wider mb-2.5">
-              Mapa interactivo de Huamanga:
-            </label>
             <div className="flex-1 min-h-[380px] sm:min-h-[480px]">
               <MapboxRouteMap
                 origin={origin}
@@ -498,13 +466,8 @@ export default function RouteSelectionStep() {
           </div>
         </div>
 
-        {/* Notificación y Botón de Continuidad */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t border-zinc-100">
-          <div className="text-xs text-zinc-500 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Distancia y ruta vial calculadas en tiempo real.</span>
-          </div>
-
+        {/* Botón de continuidad */}
+        <div className="flex justify-end pt-4 border-t border-zinc-100">
           <button
             type="submit"
             disabled={isCalculatingRoute || distanceKm <= 0 || !isOriginInCoverage || !isDestinationInCoverage}

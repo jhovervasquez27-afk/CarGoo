@@ -51,6 +51,34 @@ export interface ServiceRequestSummary {
   garantia_transportista: number;
 }
 
+export interface AvailableCarrier {
+  transportista_id: string;
+  full_name: string;
+  avatar_path?: string | null;
+  vehiculo_id: string;
+  categoria: string;
+  placa: string;
+  marca: string;
+  modelo: string;
+  capacidad_kg: number;
+  disponible_hasta: string | null;
+  promedio_calificacion: number;
+  total_calificaciones: number;
+  foto_paths?: string[] | null;
+}
+
+export interface AssignedVehicleInfo {
+  vehiculo_id: string;
+  categoria: string;
+  placa: string;
+  marca: string;
+  modelo: string;
+  capacidad_kg: number;
+  transportista_nombre: string | null;
+  avatar_path: string | null;
+  foto_paths: string[] | null;
+}
+
 export interface ServiceLifecycleFields {
   iniciado_at?: string | null;
   completado_at?: string | null;
@@ -60,4 +88,10 @@ export interface ServiceLifecycleFields {
   comision_plataforma?: number;
   pago_transportista?: number;
   compensacion?: number;
+  expira_at?: string | null;
+  publicada_at?: string | null;
+  transportistas_permitidos?: string[] | null;
+  vehiculo_id?: string | null;
+  foto_carga_path?: string | null;
+  transportista_id?: string | null;
 }

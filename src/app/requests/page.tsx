@@ -15,6 +15,11 @@ import {
 import RoleProfileBar from "@/components/ui/RoleProfileBar";
 import ClientServiceActions from "@/components/services/ClientServiceActions";
 import ServiceStatusBadge from "@/components/services/ServiceStatusBadge";
+import AssignedVehicleCard from "@/components/services/AssignedVehicleCard";
+import {
+  CARGO_PHOTOS_BUCKET,
+  getStoragePublicUrl,
+} from "@/lib/photos/validation";
 import {
   Clock,
   CheckCircle2,
@@ -27,6 +32,8 @@ import {
   UserCog,
   AlertCircle,
   X,
+  Timer,
+  Image as ImageIcon,
 } from "lucide-react";
 
 interface SolicitudCliente extends ServiceLifecycleFields {
@@ -67,6 +74,8 @@ export default function ClientRequestsPage() {
   const [ratings, setRatings] = useState<Record<string, ServiceRating>>({});
   const [feedback, setFeedback] = useState<ServiceFeedback | null>(null);
   const [loading, setLoading] = useState(true);
+  const [clockTick, setClockTick] = useState(0);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
   const fetchSolicitudes = useCallback(async () => {
     if (!user) return;
@@ -98,6 +107,13 @@ export default function ClientRequestsPage() {
     }
   }, [user]);
 
+  const expirePending = useCallback(async () => {
+    const { data } = await supabase.rpc("expirar_solicitudes_pendientes");
+    if (typeof data === "number" && data > 0) {
+      await fetchSolicitudes();
+    }
+  }, [fetchSolicitudes]);
+
   useEffect(() => {
     if (authLoading) return;
 
@@ -107,9 +123,16 @@ export default function ClientRequestsPage() {
     }
 
     Promise.resolve().then(() => {
+      setClockTick(Date.now());
+      void expirePending();
       void fetchSolicitudes();
       void fetchRatings();
     });
+
+    const interval = setInterval(() => {
+      setClockTick(Date.now());
+      void expirePending();
+    }, 30000);
 
     const channel = supabase
       .channel(`cliente-solicitudes-${user.id}`)
@@ -140,9 +163,10 @@ export default function ClientRequestsPage() {
       .subscribe();
 
     return () => {
+      clearInterval(interval);
       supabase.removeChannel(channel);
     };
-  }, [authLoading, user, fetchSolicitudes, fetchRatings]);
+  }, [authLoading, user, fetchSolicitudes, fetchRatings, expirePending]);
 
   if (authLoading || loading) {
     return (
@@ -161,13 +185,9 @@ export default function ClientRequestsPage() {
     <div className="max-w-[1360px] mx-auto px-5 sm:px-9 py-8 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-[-0.02em] text-[#171717]">
-            Mis Solicitudes de Traslado
+          <h1 className="text-[26px] sm:text-[30px] font-bold tracking-[-0.02em] text-[#171717]">
+            Mis solicitudes
           </h1>
-          <p className="text-[14px] text-zinc-500 mt-1">
-            Visualiza el estado de tus solicitudes, cancela con compensación y
-            califica el servicio del transportista.
-          </p>
         </div>
 
         <Link
@@ -228,8 +248,23 @@ export default function ClientRequestsPage() {
           {solicitudes.map((sol) => {
             const vehiculo = VEHICLE_CONFIGS[sol.categoria_vehiculo] || VEHICLE_CONFIGS.camioneta;
             const efectivoRestante = Number(sol.precio_total) - Number(sol.deposito_cliente);
+            const fotoCargaUrl = getStoragePublicUrl(
+              CARGO_PHOTOS_BUCKET,
+              sol.foto_carga_path
+            );
             const canceladoEl = formatDate(sol.cancelado_at);
             const completadoEl = formatDate(sol.completado_at);
+            const expiraDate = sol.expira_at ? new Date(sol.expira_at) : null;
+            const expiraHora = expiraDate
+              ? expiraDate.toLocaleTimeString("es-PE", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : null;
+            const expiraEnMin =
+              expiraDate && clockTick > 0
+                ? Math.ceil((expiraDate.getTime() - clockTick) / 60000)
+                : null;
 
             return (
               <div
@@ -273,6 +308,25 @@ export default function ClientRequestsPage() {
                     <p className="text-zinc-600 pl-6">
                       <strong className="text-[#171717]">Carga:</strong> &ldquo;{sol.descripcion_carga}&rdquo; ({sol.distancia_km} km)
                     </p>
+
+                    {fotoCargaUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPhotoPreview(fotoCargaUrl)}
+                        className="ml-6 inline-flex items-center gap-2 p-1.5 pr-3 rounded-xl border border-zinc-200 bg-white hover:border-amber-300 transition cursor-pointer"
+                        title="Ver foto de la carga"
+                      >
+                        <img
+                          src={fotoCargaUrl}
+                          alt="Fotografía de la carga"
+                          className="w-12 h-10 rounded-lg object-cover"
+                        />
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-zinc-600">
+                          <ImageIcon className="w-3.5 h-3.5 text-amber-600" />
+                          Foto de la carga
+                        </span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="md:col-span-5 p-4 rounded-2xl bg-zinc-50/90 border border-zinc-200/80 flex flex-col justify-between space-y-2">
@@ -296,8 +350,30 @@ export default function ClientRequestsPage() {
                   </div>
                 </div>
 
+                {(sol.estado === "Asignado" ||
+                  sol.estado === "EnCurso" ||
+                  sol.estado === "Completado") && (
+                  <AssignedVehicleCard solicitudId={sol.id} />
+                )}
+
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-4 border-t border-zinc-100">
                   <div className="text-[12px] text-zinc-500 space-y-1">
+                    {sol.estado === "Pendiente" && expiraHora && (
+                      <p
+                        className={`flex items-center gap-1.5 font-semibold ${
+                          expiraEnMin !== null && expiraEnMin <= 5
+                            ? "text-amber-700"
+                            : "text-blue-700"
+                        }`}
+                      >
+                        <Timer className="w-3.5 h-3.5" />
+                        Esperando aceptación · vence a las {expiraHora}
+                        {expiraEnMin !== null && expiraEnMin > 0
+                          ? ` (${expiraEnMin} min restantes)`
+                          : " · expirando..."}
+                      </p>
+                    )}
+
                     {sol.estado === "Completado" && (
                       <p className="flex items-center gap-1.5 text-emerald-700 font-semibold">
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -394,6 +470,34 @@ export default function ClientRequestsPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {photoPreview && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPhotoPreview(null)}
+        >
+          <div
+            className="relative max-w-4xl w-full flex flex-col items-center"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setPhotoPreview(null)}
+              aria-label="Cerrar visor"
+              className="absolute -top-12 right-0 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img
+              src={photoPreview}
+              alt="Fotografía de la carga"
+              className="max-h-[80vh] w-auto object-contain rounded-2xl"
+            />
+          </div>
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
@@ -16,6 +16,11 @@ import ProfileEditorForm from "@/components/profile/ProfileEditorForm";
 import CarrierServiceActions from "@/components/services/CarrierServiceActions";
 import ServiceStatusBadge from "@/components/services/ServiceStatusBadge";
 import StarRating from "@/components/services/StarRating";
+import CarrierAvailabilityToggle from "@/components/carrier/CarrierAvailabilityToggle";
+import {
+  CARGO_PHOTOS_BUCKET,
+  getStoragePublicUrl,
+} from "@/lib/photos/validation";
 import {
   Truck,
   MapPin,
@@ -28,10 +33,11 @@ import {
   ArrowRight,
   ClipboardList,
   UserCog,
-  Wallet,
-  TrendingUp,
   Star,
   Receipt,
+  Timer,
+  Image as ImageIcon,
+  X,
 } from "lucide-react";
 
 interface SolicitudPanel extends ServiceLifecycleFields {
@@ -64,6 +70,7 @@ interface CarrierVehicleProfile {
   marca: string;
   modelo: string;
   capacidad_kg: number;
+  operativo: boolean;
 }
 
 function money(value: number) {
@@ -86,10 +93,12 @@ export default function CarrierRequestsPage() {
   const [solicitudes, setSolicitudes] = useState<SolicitudPanel[]>([]);
   const [carrierVehicles, setCarrierVehicles] = useState<CarrierVehicleProfile[]>([]);
   const [ratings, setRatings] = useState<ServiceRating[]>([]);
-  const [activeTab, setActiveTab] = useState<"requests" | "profile">("requests");
+  const [activeTab, setActiveTab] = useState<"requests" | "services" | "history" | "profile">("requests");
   const [loading, setLoading] = useState(true);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [clockTick, setClockTick] = useState(0);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
   const fetchSolicitudesYVehiculo = useCallback(async () => {
     if (!user) return;
@@ -101,7 +110,7 @@ export default function CarrierRequestsPage() {
     ] = await Promise.all([
       supabase
         .from("vehiculos")
-        .select("categoria, placa, marca, modelo, capacidad_kg")
+        .select("categoria, placa, marca, modelo, capacidad_kg, operativo")
         .eq("transportista_id", user.id),
       supabase
         .from("solicitudes")
@@ -133,7 +142,7 @@ export default function CarrierRequestsPage() {
     setRatings((ratingRows as ServiceRating[]) || []);
 
     if (solError) {
-      setFeedback({ tipo: "error", texto: `Error al cargar cotizaciones: ${solError.message}` });
+      setFeedback({ tipo: "error", texto: `Error al cargar solicitudes: ${solError.message}` });
     } else if (solData) {
       setSolicitudes(solData as unknown as SolicitudPanel[]);
     }
@@ -143,9 +152,24 @@ export default function CarrierRequestsPage() {
   useEffect(() => {
     if (!authLoading && user) {
       let active = true;
-      Promise.resolve().then(() => {
-        if (active) void fetchSolicitudesYVehiculo();
+
+      const sweep = async () => {
+        const { data } = await supabase.rpc("expirar_solicitudes_pendientes");
+        if (!active) return;
+        if (typeof data === "number" && data > 0) {
+          void fetchSolicitudesYVehiculo();
+        }
+        setClockTick(Date.now());
+      };
+
+      Promise.resolve().then(async () => {
+        if (!active) return;
+        await sweep();
+        if (!active) return;
+        void fetchSolicitudesYVehiculo();
       });
+
+      const timer = setInterval(sweep, 30000);
 
       const channel = supabase
         .channel("panel-transportista-realtime")
@@ -175,6 +199,7 @@ export default function CarrierRequestsPage() {
 
       return () => {
         active = false;
+        clearInterval(timer);
         supabase.removeChannel(channel);
       };
     } else if (!authLoading && !user) {
@@ -224,7 +249,7 @@ export default function CarrierRequestsPage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center gap-2 text-zinc-500 text-[16px]">
         <Loader2 className="w-5 h-5 animate-spin text-zinc-900" />
-        <span>Cargando cotizaciones compatibles...</span>
+        <span>Cargando solicitudes compatibles...</span>
       </div>
     );
   }
@@ -236,7 +261,7 @@ export default function CarrierRequestsPage() {
           Acceso exclusivo para Transportistas
         </h2>
         <p className="text-[16px] text-zinc-500">
-          Inicia sesión con una cuenta de transportista para ver cotizaciones compatibles.
+          Inicia sesión con una cuenta de transportista para ver solicitudes compatibles.
         </p>
         <Link
           href="/login?redirect=/carrier/requests"
@@ -248,13 +273,39 @@ export default function CarrierRequestsPage() {
     );
   }
 
-  const allowedCategories = new Set(carrierVehicles.map((v) => v.categoria));
+  const unidadesOperativas = carrierVehicles.filter(
+    (v) => v.operativo !== false
+  );
+  const allowedCategories = new Set(
+    unidadesOperativas.map((v) => v.categoria)
+  );
   const hasVehicles = carrierVehicles.length > 0;
+  const hasOperativeVehicles = unidadesOperativas.length > 0;
 
-  const pendientesCompatibles = hasVehicles
-    ? solicitudes.filter(
-        (s) => s.estado === "Pendiente" && allowedCategories.has(s.categoria_vehiculo)
-      )
+  const pendientesCompatibles = hasOperativeVehicles
+    ? solicitudes.filter((s) => {
+        if (
+          s.estado !== "Pendiente" ||
+          !allowedCategories.has(s.categoria_vehiculo)
+        ) {
+          return false;
+        }
+        if (
+          clockTick > 0 &&
+          s.expira_at &&
+          new Date(s.expira_at).getTime() <= clockTick
+        ) {
+          return false;
+        }
+        if (
+          s.transportistas_permitidos &&
+          s.transportistas_permitidos.length > 0 &&
+          !s.transportistas_permitidos.includes(user.id)
+        ) {
+          return false;
+        }
+        return true;
+      })
     : [];
 
   const misAsignados = solicitudes.filter(
@@ -264,13 +315,30 @@ export default function CarrierRequestsPage() {
   );
 
   const historial = solicitudes.filter(
-    (s) =>
-      (s.estado === "Completado" || s.estado === "Cancelado") &&
-      s.transportista_id === user.id
+      (s) =>
+          (s.estado === "Completado" || s.estado === "Cancelado") &&
+          s.transportista_id === user.id
   );
 
+  const estadosHistorialTransportista: ServiceStatus[] = [
+    "Completado",
+    "Cancelado",
+  ];
+
+  const historialPorEstado = estadosHistorialTransportista
+      .map((estado) => ({
+        estado,
+        solicitudes: historial
+            .filter((sol) => sol.estado === estado)
+            .sort(
+                (a, b) =>
+                    new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            ),
+      }))
+      .filter((grupo) => grupo.solicitudes.length > 0);
+
   const ratingsBySolicitud = ratings.reduce<Record<string, ServiceRating>>(
-    (acc, rating) => {
+      (acc, rating) => {
       acc[rating.solicitud_id] = rating;
       return acc;
     },
@@ -283,20 +351,35 @@ export default function CarrierRequestsPage() {
         ratings.length
       : null;
 
-  const categoriesLabel = carrierVehicles
+  const categoriesLabel = unidadesOperativas
     .map((v) => VEHICLE_CONFIGS[v.categoria]?.name || v.categoria)
     .join(" · ");
 
   return (
     <RoleProfileBar
       user={user}
+      headerActions={<CarrierAvailabilityToggle onFeedback={setFeedback} />}
       tabs={[
         {
           id: "requests",
-          label: `Cotizaciones (${pendientesCompatibles.length})`,
+          label: `Solicitudes (${pendientesCompatibles.length})`,
           icon: <ClipboardList className="w-5 h-5" />,
           active: activeTab === "requests",
           onClick: () => setActiveTab("requests"),
+        },
+        {
+          id: "services",
+          label: `Mis servicios (${misAsignados.length})`,
+          icon: <Truck className="w-5 h-5" />,
+          active: activeTab === "services",
+          onClick: () => setActiveTab("services"),
+        },
+        {
+          id: "history",
+          label: `Historial (${historial.length})`,
+          icon: <Clock className="w-5 h-5" />,
+          active: activeTab === "history",
+          onClick: () => setActiveTab("history"),
         },
         {
           id: "vehicle",
@@ -318,25 +401,15 @@ export default function CarrierRequestsPage() {
         {/* Encabezado */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-3 py-1 rounded-full mb-2">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
-              </span>
-              <span>Tiempo real</span>
-            </div>
-            <h1 className="text-[28px] sm:text-[34px] font-bold tracking-[-0.02em] leading-tight text-zinc-900">
+            <h1 className="text-[26px] sm:text-[30px] font-bold tracking-[-0.02em] leading-tight text-zinc-900">
               {activeTab === "profile"
-                ? "Configuración de Perfil"
-                : "Panel de Transportista"}
+                  ? "Perfil"
+                  : activeTab === "services"
+                      ? "Mis servicios"
+                      : activeTab === "history"
+                          ? "Historial"
+                          : "Solicitudes"}
             </h1>
-            <p className="text-[15px] text-zinc-500 mt-1">
-              {activeTab === "profile"
-                ? "Actualiza tu fotografía, datos personales y contraseña."
-                : hasVehicles
-                ? `Mostrando cotizaciones compatibles con tus unidades: ${categoriesLabel}.`
-                : "Registra tu vehículo propio para comenzar a recibir cotizaciones compatibles."}
-            </p>
 
             {activeTab !== "profile" && promedioCalificacion !== null && (
               <div className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-[13px] font-bold text-amber-800">
@@ -365,132 +438,6 @@ export default function CarrierRequestsPage() {
           </div>
         ) : (
           <div className="space-y-8 animate-fade-up">
-            {/* Fila de 4 KPIs estilo Quantro */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-              {/* KPI 1 — Card Oscura */}
-              <Link
-                href="/wallet"
-                className="bg-[#171717] text-white rounded-3xl p-6 shadow-xl shadow-black/10 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="w-11 h-11 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                    <Wallet className="w-5 h-5" />
-                  </span>
-                  <span className="text-xs font-semibold text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full">
-                    Billetera
-                  </span>
-                </div>
-                <div className="mt-5 flex items-end justify-between gap-3">
-                  <div>
-                    <p className="text-[13px] text-zinc-400 font-medium">
-                      Saldo disponible
-                    </p>
-                    <p className="text-[28px] font-bold tracking-tight mt-0.5">
-                      S/ {(user.saldoDisponible ?? 0).toFixed(2)}
-                    </p>
-                  </div>
-                  <svg className="w-16 h-9 text-amber-400 shrink-0" viewBox="0 0 64 36" fill="none">
-                    <path
-                      d="M2 28C10 28 14 16 22 18C30 20 34 8 42 12C50 16 54 4 62 6"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-              </Link>
-
-              {/* KPI 2 — Unidades */}
-              <Link
-                href="/panel/transportista/vehiculo"
-                className="bg-white/90 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between transition-all duration-300 hover:-translate-y-1"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="w-11 h-11 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center">
-                    <Truck className="w-5 h-5" />
-                  </span>
-                  <span className="text-xs font-semibold text-zinc-500">Flota</span>
-                </div>
-                <div className="mt-5 flex items-end justify-between gap-3">
-                  <div>
-                    <p className="text-[13px] text-zinc-500 font-medium">
-                      Mis vehículos
-                    </p>
-                    <p className="text-[28px] font-bold text-zinc-900 tracking-tight mt-0.5">
-                      {carrierVehicles.length}
-                    </p>
-                  </div>
-                  <svg className="w-16 h-9 text-orange-400 shrink-0" viewBox="0 0 64 36" fill="none">
-                    <path
-                      d="M2 24C12 22 18 28 28 18C38 8 46 20 62 10"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-              </Link>
-
-              {/* KPI 3 — Compatibles */}
-              <div className="bg-white/90 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between transition-all duration-300 hover:-translate-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                    <ClipboardList className="w-5 h-5" />
-                  </span>
-                  <span className="text-xs font-semibold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full">
-                    En vivo
-                  </span>
-                </div>
-                <div className="mt-5 flex items-end justify-between gap-3">
-                  <div>
-                    <p className="text-[13px] text-zinc-500 font-medium">
-                      Compatibles ahora
-                    </p>
-                    <p className="text-[28px] font-bold text-zinc-900 tracking-tight mt-0.5">
-                      {pendientesCompatibles.length}
-                    </p>
-                  </div>
-                  <svg className="w-16 h-9 text-amber-400 shrink-0" viewBox="0 0 64 36" fill="none">
-                    <path
-                      d="M2 26C14 14 22 24 32 16C42 8 50 18 62 12"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-              </div>
-
-              {/* KPI 4 — Asignados */}
-              <div className="bg-white/90 backdrop-blur-md rounded-3xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-black/[0.04] flex flex-col justify-between transition-all duration-300 hover:-translate-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                    <TrendingUp className="w-5 h-5" />
-                  </span>
-                  <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
-                    Activos
-                  </span>
-                </div>
-                <div className="mt-5 flex items-end justify-between gap-3">
-                  <div>
-                    <p className="text-[13px] text-zinc-500 font-medium">
-                      Traslados activos
-                    </p>
-                    <p className="text-[28px] font-bold text-zinc-900 tracking-tight mt-0.5">
-                      {misAsignados.length}
-                    </p>
-                  </div>
-                  <svg className="w-16 h-9 text-emerald-500 shrink-0" viewBox="0 0 64 36" fill="none">
-                    <path
-                      d="M2 30C12 24 20 26 30 16C40 6 48 14 62 4"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-              </div>
-            </div>
 
             {feedback && (
               <div
@@ -531,7 +478,7 @@ export default function CarrierRequestsPage() {
                     Registra tu vehículo propio para empezar
                   </h2>
                   <p className="text-[16px] text-zinc-300">
-                    Indica la categoría y placa de tu unidad para ver las cotizaciones de
+                    Indica la categoría y placa de tu unidad para ver las solicitudes de
                     clientes que coincidan con tu perfil.
                   </p>
                 </div>
@@ -545,17 +492,61 @@ export default function CarrierRequestsPage() {
               </div>
             )}
 
-            {/* Mis Servicios Activos */}
-            {misAsignados.length > 0 && (
-              <div className="space-y-5">
-                <h2 className="text-[20px] font-bold text-zinc-900">
-                  Mis traslados activos ({misAsignados.length})
-                </h2>
+            {/* Aviso si no hay unidades operativas */}
+            {hasVehicles && !hasOperativeVehicles && (
+              <div className="bg-amber-50 border border-amber-200 rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <span className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-700 flex items-center justify-center shrink-0">
+                    <AlertCircle className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-[16px] font-bold text-amber-900">
+                      No tienes unidades operativas
+                    </h3>
+                    <p className="text-[13px] text-amber-800/80 mt-1 max-w-xl">
+                      Todas tus unidades están marcadas como no operativas. Activa al
+                      menos una desde “Mis vehículos” para recibir solicitudes.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/panel/transportista/vehiculo"
+                  className="inline-flex items-center gap-2 bg-[#171717] hover:bg-amber-500 hover:text-zinc-950 text-white text-[13px] font-bold px-5 py-2.5 rounded-full transition shrink-0"
+                >
+                  <Truck className="w-4 h-4" />
+                  <span>Gestionar unidades</span>
+                </Link>
+              </div>
+            )}
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {misAsignados.map((sol) => {
+            {/* Mis Servicios Activos */}
+            {activeTab === "services" && (
+                <div className="space-y-5">
+                  <h2 className="text-[20px] font-bold text-zinc-900">
+                    Mis servicios activos ({misAsignados.length})
+                  </h2>
+
+                  {misAsignados.length === 0 ? (
+                      <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-14 text-center space-y-3">
+                        <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+                          <Truck className="w-7 h-7" />
+                        </div>
+                        <h3 className="text-[20px] font-bold text-zinc-900">
+                          No tienes servicios activos
+                        </h3>
+                        <p className="text-[15px] text-zinc-500 max-w-md mx-auto">
+                          Cuando aceptes una solicitud, aparecerá aquí para que puedas gestionar el servicio.
+                        </p>
+                      </div>
+                  ) : (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        {misAsignados.map((sol) => {
                     const efectivoACobrar =
                       Number(sol.precio_total) - Number(sol.deposito_cliente);
+                    const fotoCargaUrl = getStoragePublicUrl(
+                      CARGO_PHOTOS_BUCKET,
+                      sol.foto_carga_path
+                    );
 
                     return (
                       <div
@@ -621,6 +612,25 @@ export default function CarrierRequestsPage() {
                             <strong className="text-zinc-900">Total:</strong>{" "}
                             {money(Number(sol.precio_total))}
                           </p>
+
+                          {fotoCargaUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setPhotoPreview(fotoCargaUrl)}
+                              className="mt-2 inline-flex items-center gap-2 p-1.5 pr-3 rounded-xl border border-zinc-200 bg-white hover:border-amber-300 transition cursor-pointer"
+                              title="Ver foto de la carga"
+                            >
+                              <img
+                                src={fotoCargaUrl}
+                                alt="Fotografía de la carga"
+                                className="w-12 h-10 rounded-lg object-cover"
+                              />
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-zinc-600">
+                                <ImageIcon className="w-3.5 h-3.5 text-amber-600" />
+                                Foto de la carga
+                              </span>
+                            </button>
+                          )}
                         </div>
 
                         {sol.estado === "EnCurso" && (
@@ -642,17 +652,18 @@ export default function CarrierRequestsPage() {
                         />
                       </div>
                     );
-                  })}
+                        })}
+                      </div>
+                  )}
                 </div>
-              </div>
             )}
 
-            {/* Cotizaciones disponibles compatibles */}
-            {hasVehicles && (
-              <div className="space-y-5">
-                <h2 className="text-[20px] font-bold text-zinc-900">
-                  Disponibles para tus unidades ({pendientesCompatibles.length})
-                </h2>
+            {/* solicitudes disponibles compatibles */}
+            {activeTab === "requests" && hasVehicles && (
+                <div className="space-y-5">
+                  <h2 className="text-[20px] font-bold text-zinc-900">
+                    Solicitudes disponibles ({pendientesCompatibles.length})
+                  </h2>
 
                 {pendientesCompatibles.length === 0 ? (
                   <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-14 text-center space-y-3">
@@ -660,7 +671,7 @@ export default function CarrierRequestsPage() {
                       <Truck className="w-7 h-7" />
                     </div>
                     <h3 className="text-[20px] font-bold text-zinc-900">
-                      No hay cotizaciones compatibles en este momento
+                      No hay solicitudes compatibles en este momento
                     </h3>
                     <p className="text-[15px] text-zinc-500 max-w-md mx-auto">
                       Cuando un cliente publique un traslado compatible con tus vehículos ({categoriesLabel}), aparecerá aquí automáticamente.
@@ -676,6 +687,26 @@ export default function CarrierRequestsPage() {
                       const efectivo85 =
                         Number(sol.precio_total) - Number(sol.deposito_cliente);
                       const puedeCostear = (user.saldoDisponible ?? 0) >= garantia25;
+                      const expiraLabel = sol.expira_at
+                        ? new Date(sol.expira_at).toLocaleTimeString("es-PE", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : null;
+                      const expiraMin =
+                        sol.expira_at && clockTick > 0
+                          ? Math.max(
+                              Math.ceil(
+                                (new Date(sol.expira_at).getTime() - clockTick) /
+                                  60000
+                              ),
+                              0
+                            )
+                          : null;
+                      const fotoCargaUrl = getStoragePublicUrl(
+                        CARGO_PHOTOS_BUCKET,
+                        sol.foto_carga_path
+                      );
 
                       return (
                         <div
@@ -693,9 +724,38 @@ export default function CarrierRequestsPage() {
                               </span>
                             </div>
 
+                            {fotoCargaUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setPhotoPreview(fotoCargaUrl)}
+                                className="relative block w-full aspect-[16/9] rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-100 group cursor-pointer"
+                                title="Ver foto de la carga"
+                              >
+                                <img
+                                  src={fotoCargaUrl}
+                                  alt="Fotografía de la carga"
+                                  className="w-full h-full object-cover group-hover:scale-[1.02] transition"
+                                />
+                                <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#171717]/85 text-white text-[10px] font-bold uppercase tracking-wider">
+                                  <ImageIcon className="w-3 h-3 text-amber-400" />
+                                  Foto de la carga
+                                </span>
+                              </button>
+                            )}
+
                             <h3 className="text-[20px] font-bold text-zinc-900">
                               &ldquo;{sol.descripcion_carga}&rdquo;
                             </h3>
+
+                            {expiraLabel && (
+                              <p className="text-[12px] font-bold text-blue-700 flex items-center gap-1.5">
+                                <Timer className="w-3.5 h-3.5" />
+                                Acepta antes de las {expiraLabel}
+                                {expiraMin !== null
+                                  ? ` (${expiraMin} min restantes)`
+                                  : ""}
+                              </p>
+                            )}
 
                             <div className="bg-[#f5f5f7]/80 rounded-2xl p-4 space-y-2 text-[14px] text-zinc-600">
                               <p className="flex items-start gap-2">
@@ -781,161 +841,243 @@ export default function CarrierRequestsPage() {
             )}
 
             {/* Historial de servicios finalizados / cancelados */}
-            {historial.length > 0 && (
-              <div className="space-y-5">
-                <h2 className="text-[20px] font-bold text-zinc-900">
-                  Historial de servicios ({historial.length})
-                </h2>
+            {activeTab === "history" && (
+                <div className="space-y-6">
+                  <h2 className="text-[20px] font-bold text-zinc-900">
+                    Historial de servicios ({historial.length})
+                  </h2>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {historial.map((sol) => {
-                    const rating = ratingsBySolicitud[sol.id];
-                    const completadoEl = formatDate(sol.completado_at);
-                    const canceladoEl = formatDate(sol.cancelado_at);
-                    const canceladoPorMi = sol.cancelado_por === user.id;
-
-                    return (
-                      <div
-                        key={sol.id}
-                        className="bg-white/90 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 sm:p-6 space-y-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <ServiceStatusBadge estado={sol.estado} />
-                          <span className="text-xs font-semibold text-zinc-500">
-                            {sol.fecha_servicio} · {sol.hora_salida.slice(0, 5)}
-                          </span>
+                  {historial.length === 0 ? (
+                      <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-14 text-center space-y-3">
+                        <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+                          <Clock className="w-7 h-7" />
                         </div>
-
-                        <div className="space-y-1 text-[14px] text-zinc-600">
-                          <p className="flex items-start gap-2">
-                            <MapPin className="w-4 h-4 text-zinc-900 shrink-0 mt-0.5" />
-                            <span>
-                              {sol.origen_texto} → {sol.destino_texto}
-                            </span>
-                          </p>
-                          <p>
-                            <strong className="text-zinc-900">Carga:</strong>{" "}
-                            &ldquo;{sol.descripcion_carga}&rdquo; ·{" "}
-                            {sol.distancia_km} km
-                          </p>
-                        </div>
-
-                        {sol.estado === "Completado" ? (
-                          <div className="grid grid-cols-2 gap-3 text-center">
-                            <div className="bg-emerald-50 rounded-2xl p-3">
-                              <span className="text-[11px] font-semibold text-emerald-700 block">
-                                Pago recibido
-                              </span>
-                              <span className="text-[15px] font-bold text-emerald-800">
-                                {money(Number(sol.pago_transportista || 0))}
-                              </span>
-                            </div>
-                            <div className="bg-amber-50 rounded-2xl p-3">
-                              <span className="text-[11px] font-semibold text-amber-700 block">
-                                Comisión plataforma
-                              </span>
-                              <span className="text-[15px] font-bold text-amber-800">
-                                {money(Number(sol.comision_plataforma || 0))}
-                              </span>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-2 gap-3 text-center">
-                            <div className="bg-zinc-100 rounded-2xl p-3">
-                              <span className="text-[11px] font-semibold text-zinc-500 block">
-                                Cancelado por
-                              </span>
-                              <span className="text-[14px] font-bold text-zinc-800">
-                                {canceladoPorMi ? "Ti" : "El cliente"}
-                              </span>
-                            </div>
-                            <div
-                              className={`rounded-2xl p-3 ${
-                                canceladoPorMi
-                                  ? "bg-red-50"
-                                  : "bg-emerald-50"
-                              }`}
-                            >
-                              <span
-                                className={`text-[11px] font-semibold block ${
-                                  canceladoPorMi
-                                    ? "text-red-700"
-                                    : "text-emerald-700"
-                                }`}
-                              >
-                                {canceladoPorMi
-                                  ? "Penalidad aplicada (100%)"
-                                  : "Compensación recibida"}
-                              </span>
-                              <span
-                                className={`text-[15px] font-bold ${
-                                  canceladoPorMi
-                                    ? "text-red-800"
-                                    : "text-emerald-800"
-                                }`}
-                              >
-                                {money(
-                                  canceladoPorMi
-                                    ? Number(sol.garantia_transportista || 0)
-                                    : Number(sol.compensacion || 0)
-                                )}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-
-                        {sol.motivo_cancelacion && (
-                          <p className="text-[12px] text-zinc-500">
-                            <strong className="text-zinc-700">Motivo:</strong>{" "}
-                            {sol.motivo_cancelacion}
-                          </p>
-                        )}
-
-                        {sol.estado === "Completado" && (
-                          <div className="pt-3 border-t border-zinc-100">
-                            {rating ? (
-                              <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-amber-50 border border-amber-200">
-                                <Star className="w-4 h-4 fill-amber-400 text-amber-400 mt-0.5 shrink-0" />
-                                <div className="space-y-1">
-                                  <div className="flex items-center gap-2">
-                                    <StarRating
-                                      value={rating.estrellas}
-                                      readOnly
-                                      size="sm"
-                                    />
-                                    <span className="text-[12px] font-bold text-amber-800">
-                                      {rating.estrellas}/5
-                                    </span>
-                                  </div>
-                                  {rating.comentario && (
-                                    <p className="text-[12px] text-amber-900/80">
-                                      &ldquo;{rating.comentario}&rdquo;
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                            ) : (
-                              <p className="flex items-center gap-1.5 text-[12px] text-zinc-500">
-                                <Clock className="w-3.5 h-3.5" />
-                                Esperando la calificación del cliente
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        <p className="text-[12px] text-zinc-400">
-                          {sol.estado === "Completado" && completadoEl
-                            ? `Completado el ${completadoEl}`
-                            : sol.estado === "Cancelado" && canceladoEl
-                            ? `Cancelado el ${canceladoEl}`
-                            : null}
+                        <h3 className="text-[20px] font-bold text-zinc-900">
+                          Aún no tienes historial
+                        </h3>
+                        <p className="text-[15px] text-zinc-500 max-w-md mx-auto">
+                          Tus servicios completados o cancelados aparecerán aquí, ordenados del más reciente al más antiguo.
                         </p>
                       </div>
-                    );
-                  })}
+                  ) : (
+                      <div className="space-y-8">
+                        {historialPorEstado.map((grupo) => (
+                            <section key={grupo.estado} className="space-y-3">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2">
+                                  <ServiceStatusBadge estado={grupo.estado} />
+                                  <span className="text-[13px] font-bold text-zinc-500">
+                              {grupo.solicitudes.length} servicio
+                                    {grupo.solicitudes.length === 1 ? "" : "s"}
+                            </span>
+                                </div>
+
+                                <span className="text-[12px] font-semibold text-zinc-400">
+                            Más reciente primero
+                          </span>
+                              </div>
+
+                              <div className="overflow-x-auto pb-3 -mx-5 sm:-mx-8 lg:-mx-10 px-5 sm:px-8 lg:px-10">
+                                <div className="flex gap-5 min-w-max">
+                                  {grupo.solicitudes.map((sol) => {
+                                    const rating = ratingsBySolicitud[sol.id];
+                                    const completadoEl = formatDate(sol.completado_at);
+                                    const canceladoEl = formatDate(sol.cancelado_at);
+                                    const canceladoPorMi = sol.cancelado_por === user.id;
+
+                                    return (
+                                        <div
+                                            key={sol.id}
+                                            className="w-[330px] sm:w-[390px] lg:w-[430px] bg-white/90 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 sm:p-6 space-y-4 shrink-0"
+                                        >
+                                          <div className="flex items-start justify-between gap-4">
+                                            <div className="min-w-0 flex-1">
+                                      <span className="inline-block max-w-full truncate text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-3 py-1 rounded-full">
+                                        {VEHICLE_CONFIGS[sol.categoria_vehiculo]?.name ||
+                                            sol.categoria_vehiculo}
+                                      </span>
+                                              <h3 className="text-[18px] font-bold text-zinc-900 mt-2.5 line-clamp-2 break-words min-h-[54px]">
+                                                {sol.descripcion_carga}
+                                              </h3>
+                                            </div>
+
+                                            <div className="shrink-0">
+                                              <ServiceStatusBadge estado={sol.estado} />
+                                            </div>
+                                          </div>
+
+                                          <div className="bg-[#f5f5f7]/80 rounded-2xl p-4 space-y-2 text-[14px] text-zinc-600">
+                                            <p className="flex items-start gap-2">
+                                              <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                              <span className="line-clamp-2 break-words">
+                                        {sol.origen_texto} → {sol.destino_texto}
+                                      </span>
+                                            </p>
+
+                                            <p className="flex items-center gap-2">
+                                              <Clock className="w-4 h-4 text-zinc-500 shrink-0" />
+                                              <span>
+                                        {sol.fecha_servicio} · {sol.hora_salida.slice(0, 5)}
+                                      </span>
+                                            </p>
+
+                                            <p>
+                                              Distancia:{" "}
+                                              <strong className="text-zinc-900">
+                                                {sol.distancia_km} km
+                                              </strong>
+                                            </p>
+                                          </div>
+
+                                          {sol.estado === "Completado" ? (
+                                              <div className="grid grid-cols-2 gap-3 text-center">
+                                                <div className="bg-emerald-50 rounded-2xl p-3">
+                                        <span className="text-[11px] font-semibold text-emerald-700 block">
+                                          Pago recibido
+                                        </span>
+                                                  <span className="text-[15px] font-bold text-emerald-800">
+                                          {money(Number(sol.pago_transportista || 0))}
+                                        </span>
+                                                </div>
+                                                <div className="bg-amber-50 rounded-2xl p-3">
+                                        <span className="text-[11px] font-semibold text-amber-700 block">
+                                          Comisión plataforma
+                                        </span>
+                                                  <span className="text-[15px] font-bold text-amber-800">
+                                          {money(Number(sol.comision_plataforma || 0))}
+                                        </span>
+                                                </div>
+                                              </div>
+                                          ) : (
+                                              <div className="grid grid-cols-2 gap-3 text-center">
+                                                <div className="bg-zinc-100 rounded-2xl p-3">
+                                        <span className="text-[11px] font-semibold text-zinc-500 block">
+                                          Cancelado por
+                                        </span>
+                                                  <span className="text-[14px] font-bold text-zinc-800">
+                                          {canceladoPorMi ? "Ti" : "El cliente"}
+                                        </span>
+                                                </div>
+
+                                                <div
+                                                    className={`rounded-2xl p-3 ${
+                                                        canceladoPorMi ? "bg-red-50" : "bg-emerald-50"
+                                                    }`}
+                                                >
+                                        <span
+                                            className={`text-[11px] font-semibold block ${
+                                                canceladoPorMi
+                                                    ? "text-red-700"
+                                                    : "text-emerald-700"
+                                            }`}
+                                        >
+                                          {canceladoPorMi
+                                              ? "Penalidad aplicada"
+                                              : "Compensación recibida"}
+                                        </span>
+                                                  <span
+                                                      className={`text-[15px] font-bold ${
+                                                          canceladoPorMi
+                                                              ? "text-red-800"
+                                                              : "text-emerald-800"
+                                                      }`}
+                                                  >
+                                          {money(
+                                              canceladoPorMi
+                                                  ? Number(sol.garantia_transportista || 0)
+                                                  : Number(sol.compensacion || 0)
+                                          )}
+                                        </span>
+                                                </div>
+                                              </div>
+                                          )}
+
+                                          {sol.motivo_cancelacion && (
+                                              <p className="text-[12px] text-zinc-500 line-clamp-2 break-words">
+                                                <strong className="text-zinc-700">Motivo:</strong>{" "}
+                                                {sol.motivo_cancelacion}
+                                              </p>
+                                          )}
+
+                                          {sol.estado === "Completado" && (
+                                              <div className="pt-3 border-t border-zinc-100">
+                                                {rating ? (
+                                                    <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                                                      <Star className="w-4 h-4 fill-amber-400 text-amber-400 mt-0.5 shrink-0" />
+                                                      <div className="space-y-1 min-w-0">
+                                                        <div className="flex items-center gap-2">
+                                                          <StarRating
+                                                              value={rating.estrellas}
+                                                              readOnly
+                                                              size="sm"
+                                                          />
+                                                          <span className="text-[12px] font-bold text-amber-800">
+                                                {rating.estrellas}/5
+                                              </span>
+                                                        </div>
+
+                                                        {rating.comentario && (
+                                                            <p className="text-[12px] text-amber-900/80 line-clamp-2 break-words">
+                                                              &ldquo;{rating.comentario}&rdquo;
+                                                            </p>
+                                                        )}
+                                                      </div>
+                                                    </div>
+                                                ) : (
+                                                    <p className="flex items-center gap-1.5 text-[12px] text-zinc-500">
+                                                      <Clock className="w-3.5 h-3.5" />
+                                                      Esperando la calificación del cliente
+                                                    </p>
+                                                )}
+                                              </div>
+                                          )}
+
+                                          <p className="text-[12px] text-zinc-400">
+                                            {sol.estado === "Completado" && completadoEl
+                                                ? `Completado el ${completadoEl}`
+                                                : sol.estado === "Cancelado" && canceladoEl
+                                                    ? `Cancelado el ${canceladoEl}`
+                                                    : null}
+                                          </p>
+                                        </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </section>
+                        ))}
+                      </div>
+                  )}
                 </div>
-              </div>
             )}
+          </div>
+        )}
+
+        {photoPreview && (
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setPhotoPreview(null)}
+          >
+            <div
+              className="relative max-w-4xl w-full flex flex-col items-center"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setPhotoPreview(null)}
+                aria-label="Cerrar visor"
+                className="absolute -top-12 right-0 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <img
+                src={photoPreview}
+                alt="Fotografía de la carga"
+                className="max-h-[80vh] w-auto object-contain rounded-2xl"
+              />
+            </div>
           </div>
         )}
       </div>

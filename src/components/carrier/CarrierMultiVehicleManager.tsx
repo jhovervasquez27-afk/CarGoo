@@ -14,6 +14,7 @@ import {
   Loader2,
   Trash2,
   X,
+  Power,
 } from "lucide-react";
 
 interface VehicleRow {
@@ -23,6 +24,7 @@ interface VehicleRow {
   marca: string;
   modelo: string;
   capacidad_kg: number;
+  operativo: boolean;
 }
 
 export default function CarrierMultiVehicleManager() {
@@ -40,6 +42,9 @@ export default function CarrierMultiVehicleManager() {
     VEHICLE_CONFIGS.camioneta.maxCapacityKg
   );
   const [saving, setSaving] = useState(false);
+  const [updatingOperativoId, setUpdatingOperativoId] = useState<string | null>(
+    null
+  );
   const [feedback, setFeedback] = useState<{
     type: "ok" | "error";
     text: string;
@@ -55,7 +60,7 @@ export default function CarrierMultiVehicleManager() {
         .maybeSingle(),
       supabase
         .from("vehiculos")
-        .select("id, categoria, placa, marca, modelo, capacidad_kg")
+        .select("id, categoria, placa, marca, modelo, capacidad_kg, operativo")
         .eq("transportista_id", user.id)
         .order("created_at", { ascending: true }),
     ]);
@@ -135,6 +140,39 @@ export default function CarrierMultiVehicleManager() {
     }
   };
 
+  const handleToggleOperativo = async (vehicle: VehicleRow) => {
+    if (updatingOperativoId) return;
+    setUpdatingOperativoId(vehicle.id);
+    setFeedback(null);
+
+    const next = !vehicle.operativo;
+    const { error } = await supabase
+      .from("vehiculos")
+      .update({ operativo: next })
+      .eq("id", vehicle.id);
+
+    if (error) {
+      setFeedback({
+        type: "error",
+        text: `No se pudo actualizar el estado de ${vehicle.placa}: ${error.message}`,
+      });
+    } else {
+      setVehicles((prev) =>
+        prev.map((item) =>
+          item.id === vehicle.id ? { ...item, operativo: next } : item
+        )
+      );
+      setFeedback({
+        type: "ok",
+        text: next
+          ? `${vehicle.placa} ahora está operativa y puede recibir solicitudes.`
+          : `${vehicle.placa} quedó fuera de servicio. No recibirá solicitudes hasta que la actives.`,
+      });
+    }
+
+    setUpdatingOperativoId(null);
+  };
+
   const handleDeleteVehicle = async (vehicleId: string, vehiclePlate: string) => {
     if (vehicles.length <= 1) {
       setFeedback({
@@ -189,7 +227,8 @@ export default function CarrierMultiVehicleManager() {
             Mis Vehículos ({vehicles.length})
           </h1>
           <p className="text-[15px] text-zinc-500 mt-1">
-            Administra tus unidades propias. Recibirás cotizaciones compatibles con todas ellas.
+            Administra tus unidades propias. Solo las unidades operativas reciben
+            solicitudes compatibles.
           </p>
         </div>
 
@@ -399,6 +438,52 @@ export default function CarrierMultiVehicleManager() {
                     {veh.capacidad_kg} kg
                   </span>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleOperativo(veh)}
+                  disabled={updatingOperativoId === veh.id}
+                  aria-pressed={veh.operativo}
+                  title={
+                    veh.operativo
+                      ? "Marcar unidad como no operativa"
+                      : "Marcar unidad como operativa"
+                  }
+                  className={`mt-4 w-full inline-flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border text-[12px] font-bold transition cursor-pointer disabled:opacity-60 ${
+                    veh.operativo
+                      ? isFirst
+                        ? "bg-emerald-500/15 border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/25"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"
+                      : isFirst
+                      ? "bg-white/5 border-white/15 text-zinc-400 hover:bg-white/10"
+                      : "bg-zinc-50 border-zinc-200 text-zinc-500 hover:bg-zinc-100"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {updatingOperativoId === veh.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Power className="w-4 h-4" />
+                    )}
+                    {veh.operativo ? "Operativa" : "No operativa"}
+                  </span>
+
+                  <span
+                    className={`relative w-10 h-5 rounded-full transition ${
+                      veh.operativo
+                        ? "bg-emerald-500"
+                        : isFirst
+                        ? "bg-white/20"
+                        : "bg-zinc-300"
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${
+                        veh.operativo ? "left-[22px]" : "left-0.5"
+                      }`}
+                    />
+                  </span>
+                </button>
               </div>
             </div>
           );

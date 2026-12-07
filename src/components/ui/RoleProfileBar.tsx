@@ -10,7 +10,6 @@ import {
   LogOut,
   ChevronRight,
   ChevronLeft,
-  Sparkles,
 } from "lucide-react";
 import { UserProfile } from "@/types/auth";
 import { useAuth } from "@/context/AuthContext";
@@ -28,12 +27,14 @@ export interface ProfileTabItem {
 interface RoleProfileBarProps {
   user: UserProfile;
   tabs?: ProfileTabItem[];
+  headerActions?: React.ReactNode;
   children?: React.ReactNode;
 }
 
 export default function RoleProfileBar({
   user,
   tabs = [],
+  headerActions,
   children,
 }: RoleProfileBarProps) {
   const { signOut } = useAuth();
@@ -136,16 +137,20 @@ export default function RoleProfileBar({
     <div className="min-h-screen bg-[#141416] flex flex-col">
       {/* Barra superior oscura estilo Quantro */}
       <header className="h-20 bg-[#141416] px-4 sm:px-4 flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-2 sm:gap-6">
           <Logo size="lg" variant="light" />
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4">
+          {headerActions && (
+            <div className="flex items-center">{headerActions}</div>
+          )}
+
           {/* Crédito en barra superior */}
           <Link
             href="/wallet"
             title="Ir a Billetera"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#202023] border border-white/10 hover:border-amber-500/40 text-[14px] font-semibold text-white transition-all duration-200"
+            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#202023] border border-white/10 hover:border-amber-500/40 text-[14px] font-semibold text-white transition-all duration-200"
           >
             <Wallet className="w-4 h-4 text-amber-400" />
             <span>S/ {(user.saldoDisponible ?? 0).toFixed(2)}</span>

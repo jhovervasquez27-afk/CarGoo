@@ -21,10 +21,10 @@ import {
 } from "@/types/service";
 import ClientServiceActions from "@/components/services/ClientServiceActions";
 import ServiceStatusBadge from "@/components/services/ServiceStatusBadge";
+import AssignedVehicleCard from "@/components/services/AssignedVehicleCard";
 import {
   Package,
   CheckCircle2,
-  ArrowLeft,
   ShieldAlert,
   Clock,
   MapPin,
@@ -34,6 +34,7 @@ import {
   UserCog,
   AlertCircle,
   X,
+  Timer,
 } from "lucide-react";
 
 interface SolicitudCliente extends ServiceLifecycleFields {
@@ -106,10 +107,18 @@ export default function QuoteClient() {
 
   useEffect(() => {
     if (!authLoading && user && user.role === "cliente") {
-      Promise.resolve().then(() => {
+      Promise.resolve().then(async () => {
+        await supabase.rpc("expirar_solicitudes_pendientes");
         void fetchHistory();
         void fetchRatings();
       });
+
+      const interval = setInterval(async () => {
+        const { data } = await supabase.rpc("expirar_solicitudes_pendientes");
+        if (typeof data === "number" && data > 0) {
+          void fetchHistory();
+        }
+      }, 30000);
 
       const channel = supabase
         .channel(`cliente-quote-history-${user.id}`)
@@ -140,6 +149,7 @@ export default function QuoteClient() {
         .subscribe();
 
       return () => {
+        clearInterval(interval);
         supabase.removeChannel(channel);
       };
     }
@@ -180,9 +190,29 @@ export default function QuoteClient() {
     VEHICLE_CONFIGS[draft.vehicleCategory] || VEHICLE_CONFIGS.camioneta;
 
   const isWeightIncompatible =
-    draft.approxWeightKg !== null &&
-    draft.approxWeightKg !== undefined &&
-    draft.approxWeightKg > vehicleConfig.maxCapacityKg;
+      draft.approxWeightKg !== null &&
+      draft.approxWeightKg !== undefined &&
+      draft.approxWeightKg > vehicleConfig.maxCapacityKg;
+
+  const estadosHistorial: ServiceStatus[] = [
+    "Pendiente",
+    "Asignado",
+    "EnCurso",
+    "Completado",
+    "Cancelado",
+  ];
+
+  const solicitudesPorEstado = estadosHistorial
+      .map((estado) => ({
+        estado,
+        solicitudes: solicitudes
+            .filter((sol) => sol.estado === estado)
+            .sort(
+                (a, b) =>
+                    new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            ),
+      }))
+      .filter((grupo) => grupo.solicitudes.length > 0);
 
   return (
     <RoleProfileBar
@@ -214,22 +244,13 @@ export default function QuoteClient() {
       <div className="max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-8">
         {/* Encabezado + Botón rápido */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-[28px] sm:text-[34px] font-bold tracking-[-0.02em] leading-tight text-zinc-900">
-              {activeTab === "profile"
-                ? "Configuración de Perfil"
-                : activeTab === "history"
-                ? "Historial de Cotizaciones"
-                : "Panel de Cotización"}
-            </h1>
-            <p className="text-[15px] text-zinc-500 mt-1">
-              {activeTab === "profile"
-                ? "Actualiza tu fotografía, datos personales y seguridad."
-                : activeTab === "history"
-                ? "Consulta el estado en tiempo real de tus traslados publicados."
-                : "Configura tu carga, traza la ruta en Huamanga y publica tu solicitud."}
-            </p>
-          </div>
+          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-[-0.02em] leading-tight text-zinc-900">
+            {activeTab === "profile"
+              ? "Perfil"
+              : activeTab === "history"
+              ? "Historial"
+              : "Nueva cotización"}
+          </h1>
 
           <div className="flex items-center gap-3 self-start sm:self-auto">
             {activeTab !== "new" ? (
@@ -315,185 +336,233 @@ export default function QuoteClient() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {solicitudes.map((sol) => {
-                  const veh = VEHICLE_CONFIGS[sol.categoria_vehiculo];
-                  return (
-                    <div
-                      key={sol.id}
-                      className="bg-white/95 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_14px_40px_rgb(0,0,0,0.08)] p-6 sm:p-7 flex flex-col justify-between gap-5 transition-all duration-300 hover:-translate-y-1"
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <span className="inline-block text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-3 py-1 rounded-full">
-                            {veh?.name || sol.categoria_vehiculo}
+                <div className="space-y-8">
+                  {solicitudesPorEstado.map((grupo) => (
+                      <section key={grupo.estado} className="space-y-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <ServiceStatusBadge estado={grupo.estado} />
+                            <span className="text-[13px] font-bold text-zinc-500">
+                              {grupo.solicitudes.length} servicio
+                              {grupo.solicitudes.length === 1 ? "" : "s"}
+                            </span>
+                          </div>
+
+                          <span className="text-[12px] font-semibold text-zinc-400">
+                            Más reciente primero
                           </span>
-                          <h3 className="text-[19px] font-bold text-zinc-900 mt-2.5">
-                            {sol.descripcion_carga}
-                          </h3>
                         </div>
-                        <ServiceStatusBadge estado={sol.estado} />
-                      </div>
 
-                      <div className="bg-[#f5f5f7]/80 rounded-2xl p-4 space-y-2 text-[14px] text-zinc-600">
-                        <p className="flex items-start gap-2">
-                          <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                          <span>
-                            {sol.origen_texto} → {sol.destino_texto} ({sol.distancia_km}{" "}
-                            km)
-                          </span>
-                        </p>
-                        <p className="flex items-center gap-2">
-                          <Clock className="w-4 h-4 text-zinc-500 shrink-0" />
-                          <span>
-                            {sol.fecha_servicio} · {sol.hora_salida}
-                          </span>
-                        </p>
-                      </div>
+                        <div className="overflow-x-auto pb-3 -mx-5 sm:-mx-8 lg:-mx-10 px-5 sm:px-8 lg:px-10">
+                          <div className="flex gap-5 min-w-max">
+                            {grupo.solicitudes.map((sol) => {
+                              const veh = VEHICLE_CONFIGS[sol.categoria_vehiculo];
 
-                      <div className="flex items-center justify-between pt-2">
-                        <span className="text-[14px] text-zinc-500 font-medium">
-                          Garantía: S/ {Number(sol.deposito_cliente).toFixed(2)}
-                        </span>
-                        <span className="text-[22px] font-bold text-zinc-900">
-                          S/ {Number(sol.precio_total).toFixed(2)}
-                        </span>
-                      </div>
+                              return (
+                                  <div
+                                      key={sol.id}
+                                      className="w-[330px] sm:w-[390px] lg:w-[430px] bg-white/95 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_14px_40px_rgb(0,0,0,0.08)] p-6 sm:p-7 flex flex-col justify-between gap-5 transition-all duration-300 hover:-translate-y-1 shrink-0"
+                                  >
+                                    <div className="flex items-start justify-between gap-4">
+                                      <div className="min-w-0 flex-1">
+                                      <span className="inline-block max-w-full truncate text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-3 py-1 rounded-full">
+                                        {veh?.name || sol.categoria_vehiculo}
+                                      </span>
+                                        <h3 className="text-[19px] font-bold text-zinc-900 mt-2.5 line-clamp-2 break-words min-h-[56px]">
+                                          {sol.descripcion_carga}
+                                        </h3>
+                                      </div>
 
-                      <ClientServiceActions
-                        solicitud={sol}
-                        rating={ratings[sol.id]}
-                        onChanged={handleChanged}
-                        onFeedback={setFeedback}
-                        className="pt-3 border-t border-black/[0.05]"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
+                                      <div className="shrink-0">
+                                        <ServiceStatusBadge estado={sol.estado} />
+                                      </div>
+                                    </div>
+
+                                    <div className="bg-[#f5f5f7]/80 rounded-2xl p-4 space-y-2 text-[14px] text-zinc-600">
+                                      <p className="flex items-start gap-2">
+                                        <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                        <span className="line-clamp-2 break-words">
+                                        {sol.origen_texto} → {sol.destino_texto}{" "}
+                                          ({sol.distancia_km} km)
+                                      </span>
+                                      </p>
+                                      <p className="flex items-center gap-2">
+                                        <Clock className="w-4 h-4 text-zinc-500 shrink-0" />
+                                        <span>
+                                        {sol.fecha_servicio} · {sol.hora_salida}
+                                      </span>
+                                      </p>
+                                      {sol.estado === "Pendiente" && sol.expira_at && (
+                                          <p className="flex items-center gap-2 text-blue-700 font-semibold">
+                                            <Timer className="w-4 h-4 shrink-0" />
+                                            <span>
+                                          Esperando aceptación hasta las{" "}
+                                              {new Date(sol.expira_at).toLocaleTimeString(
+                                                  "es-PE",
+                                                  {
+                                                    hour: "2-digit",
+                                                    minute: "2-digit",
+                                                  }
+                                              )}
+                                        </span>
+                                          </p>
+                                      )}
+                                    </div>
+
+                                    <div className="flex items-center justify-between pt-2">
+                                    <span className="text-[14px] text-zinc-500 font-medium">
+                                      Garantía: S/{" "}
+                                      {Number(sol.deposito_cliente).toFixed(2)}
+                                    </span>
+                                      <span className="text-[22px] font-bold text-zinc-900">
+                                      S/ {Number(sol.precio_total).toFixed(2)}
+                                    </span>
+                                    </div>
+
+                                    {(sol.estado === "Asignado" ||
+                                        sol.estado === "EnCurso" ||
+                                        sol.estado === "Completado") && (
+                                        <AssignedVehicleCard solicitudId={sol.id} />
+                                    )}
+
+                                    <ClientServiceActions
+                                        solicitud={sol}
+                                        rating={ratings[sol.id]}
+                                        onChanged={handleChanged}
+                                        onFeedback={setFeedback}
+                                        className="pt-3 border-t border-black/[0.05]"
+                                    />
+                                  </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </section>
+                  ))}
+                </div>
             )}
           </div>
         ) : (
-          <div className="space-y-6 animate-fade-up">
-            {/* Barra de progreso redondeada y espaciosa */}
-            <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-4 sm:p-5">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div
-                  onClick={() => setStep(1)}
-                  className={`p-3.5 rounded-2xl flex items-center gap-3.5 cursor-pointer transition-all ${
-                    currentStep === 1
-                      ? "bg-[#171717] text-white shadow-md"
-                      : "bg-[#f5f5f7] text-zinc-700 hover:bg-zinc-200/70"
-                  }`}
-                >
+            <div className="space-y-6 animate-fade-up">
+              {/* Barra de progreso redondeada y espaciosa */}
+              <div className="bg-white/90 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-4 sm:p-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                      currentStep === 1
-                        ? "bg-amber-400 text-zinc-950"
-                        : draft.isCargoConfigured
-                        ? "bg-emerald-500 text-white"
-                        : "bg-white text-zinc-700"
-                    }`}
-                  >
-                    {draft.isCargoConfigured && currentStep !== 1 ? (
-                      <CheckCircle2 className="w-5 h-5" />
-                    ) : (
-                      "1"
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <span
-                      className={`text-[11px] uppercase font-bold block tracking-wider ${
-                        currentStep === 1 ? "text-amber-400" : "text-zinc-400"
+                      onClick={() => setStep(1)}
+                      className={`p-3.5 rounded-2xl flex items-center gap-3.5 cursor-pointer transition-all ${
+                          currentStep === 1
+                              ? "bg-[#171717] text-white shadow-md"
+                              : "bg-[#f5f5f7] text-zinc-700 hover:bg-zinc-200/70"
                       }`}
+                  >
+                    <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                            currentStep === 1
+                                ? "bg-amber-400 text-zinc-950"
+                                : draft.isCargoConfigured
+                                    ? "bg-emerald-500 text-white"
+                                    : "bg-white text-zinc-700"
+                        }`}
+                    >
+                      {draft.isCargoConfigured && currentStep !== 1 ? (
+                          <CheckCircle2 className="w-5 h-5" />
+                      ) : (
+                          "1"
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                    <span
+                        className={`text-[11px] uppercase font-bold block tracking-wider ${
+                            currentStep === 1 ? "text-amber-400" : "text-zinc-400"
+                        }`}
                     >
                       Paso 1
                     </span>
-                    <p className="text-[14px] font-bold truncate">
-                      Configuración de Carga
-                    </p>
+                      <p className="text-[14px] font-bold truncate">
+                        Configuración de Carga
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <div
-                  onClick={() => {
-                    if (draft.isCargoConfigured && !isWeightIncompatible) setStep(2);
-                  }}
-                  className={`p-3.5 rounded-2xl flex items-center gap-3.5 transition-all ${
-                    currentStep === 2
-                      ? "bg-[#171717] text-white shadow-md cursor-pointer"
-                      : draft.isCargoConfigured && !isWeightIncompatible
-                      ? "bg-[#f5f5f7] text-zinc-700 hover:bg-zinc-200/70 cursor-pointer"
-                      : "bg-[#f5f5f7]/60 text-zinc-400 opacity-60 cursor-not-allowed"
-                  }`}
-                >
                   <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                      currentStep === 2
-                        ? "bg-amber-400 text-zinc-950"
-                        : draft.isRouteConfigured && !isWeightIncompatible
-                        ? "bg-emerald-500 text-white"
-                        : "bg-white text-zinc-700"
-                    }`}
-                  >
-                    {draft.isRouteConfigured &&
-                    currentStep !== 2 &&
-                    !isWeightIncompatible ? (
-                      <CheckCircle2 className="w-5 h-5" />
-                    ) : (
-                      "2"
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <span
-                      className={`text-[11px] uppercase font-bold block tracking-wider ${
-                        currentStep === 2 ? "text-amber-400" : "text-zinc-400"
+                      onClick={() => {
+                        if (draft.isCargoConfigured && !isWeightIncompatible) setStep(2);
+                      }}
+                      className={`p-3.5 rounded-2xl flex items-center gap-3.5 transition-all ${
+                          currentStep === 2
+                              ? "bg-[#171717] text-white shadow-md cursor-pointer"
+                              : draft.isCargoConfigured && !isWeightIncompatible
+                                  ? "bg-[#f5f5f7] text-zinc-700 hover:bg-zinc-200/70 cursor-pointer"
+                                  : "bg-[#f5f5f7]/60 text-zinc-400 opacity-60 cursor-not-allowed"
                       }`}
+                  >
+                    <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                            currentStep === 2
+                                ? "bg-amber-400 text-zinc-950"
+                                : draft.isRouteConfigured && !isWeightIncompatible
+                                    ? "bg-emerald-500 text-white"
+                                    : "bg-white text-zinc-700"
+                        }`}
+                    >
+                      {draft.isRouteConfigured &&
+                      currentStep !== 2 &&
+                      !isWeightIncompatible ? (
+                          <CheckCircle2 className="w-5 h-5" />
+                      ) : (
+                          "2"
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                    <span
+                        className={`text-[11px] uppercase font-bold block tracking-wider ${
+                            currentStep === 2 ? "text-amber-400" : "text-zinc-400"
+                        }`}
                     >
                       Paso 2
                     </span>
-                    <p className="text-[14px] font-bold truncate">
-                      Origen y Destino
-                    </p>
+                      <p className="text-[14px] font-bold truncate">
+                        Origen y Destino
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <div
-                  onClick={() => {
-                    if (draft.isRouteConfigured && !isWeightIncompatible) setStep(3);
-                  }}
-                  className={`p-3.5 rounded-2xl flex items-center gap-3.5 transition-all ${
-                    currentStep === 3
-                      ? "bg-[#171717] text-white shadow-md cursor-pointer"
-                      : draft.isRouteConfigured && !isWeightIncompatible
-                      ? "bg-[#f5f5f7] text-zinc-700 hover:bg-zinc-200/70 cursor-pointer"
-                      : "bg-[#f5f5f7]/60 text-zinc-400 opacity-60 cursor-not-allowed"
-                  }`}
-                >
                   <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                      currentStep === 3
-                        ? "bg-amber-400 text-zinc-950"
-                        : "bg-white text-zinc-700"
-                    }`}
-                  >
-                    3
-                  </div>
-                  <div className="min-w-0">
-                    <span
-                      className={`text-[11px] uppercase font-bold block tracking-wider ${
-                        currentStep === 3 ? "text-amber-400" : "text-zinc-400"
+                      onClick={() => {
+                        if (draft.isRouteConfigured && !isWeightIncompatible) setStep(3);
+                      }}
+                      className={`p-3.5 rounded-2xl flex items-center gap-3.5 transition-all ${
+                          currentStep === 3
+                              ? "bg-[#171717] text-white shadow-md cursor-pointer"
+                              : draft.isRouteConfigured && !isWeightIncompatible
+                                  ? "bg-[#f5f5f7] text-zinc-700 hover:bg-zinc-200/70 cursor-pointer"
+                                  : "bg-[#f5f5f7]/60 text-zinc-400 opacity-60 cursor-not-allowed"
                       }`}
+                  >
+                    <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                            currentStep === 3
+                                ? "bg-amber-400 text-zinc-950"
+                                : "bg-white text-zinc-700"
+                        }`}
+                    >
+                      3
+                    </div>
+                    <div className="min-w-0">
+                    <span
+                        className={`text-[11px] uppercase font-bold block tracking-wider ${
+                            currentStep === 3 ? "text-amber-400" : "text-zinc-400"
+                        }`}
                     >
                       Paso 3
                     </span>
-                    <p className="text-[14px] font-bold truncate">
-                      Cotización Automática
-                    </p>
+                      <p className="text-[14px] font-bold truncate">
+                        Cotización Automática
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
             {/* Contenedor amplio y con aire para el formulario activo */}
             <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-black/[0.04] shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-5 sm:p-8">
@@ -501,32 +570,6 @@ export default function QuoteClient() {
 
               {currentStep === 2 && (
                 <div className="space-y-6">
-                  <div className="bg-[#f5f5f7] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-2xl bg-[#171717] text-amber-400 flex items-center justify-center shrink-0">
-                        <Package className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h3 className="text-[15px] font-bold text-zinc-900">
-                          Carga: {vehicleConfig.name}
-                        </h3>
-                        <p className="text-[13px] text-zinc-500 mt-0.5 line-clamp-1">
-                          &ldquo;{draft.description}&rdquo; ·{" "}
-                          {draft.needHelpers ? "Con ayudantes" : "Sin ayudantes"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setStep(1)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-black/10 text-zinc-800 text-xs font-bold hover:bg-[#171717] hover:text-white transition shrink-0 cursor-pointer"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Modificar carga</span>
-                    </button>
-                  </div>
-
                   <RouteSelectionStep />
                 </div>
               )}

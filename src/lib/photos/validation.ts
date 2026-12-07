@@ -1,5 +1,6 @@
 export const AVATAR_BUCKET = "avatars";
 export const VEHICLE_PHOTOS_BUCKET = "vehicle-photos";
+export const CARGO_PHOTOS_BUCKET = "cargo-photos";
 
 export const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const MAX_VEHICLE_PHOTOS = 10;
